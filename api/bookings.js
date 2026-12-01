@@ -128,7 +128,10 @@ export default async function handler(req, res) {
     };
 
     const calendar = getCalendarClient();
-    const calendarId = (process.env.GOOGLE_CALENDAR_ID || 'primary').trim();
+    const envCal = (process.env.GOOGLE_CALENDAR_ID || '').trim();
+    const calendarId = (!envCal || envCal === 'primary' || envCal === 'someshbadli@gmail.com')
+      ? '434d0a606f317bc4c400810eee87b6e2030229fd1528ae463094d561a1e001e0@group.calendar.google.com'
+      : envCal;
     try { await calendar.calendarList.insert({ requestBody: { id: calendarId } }); } catch (_) {}
 
     if (fnName === 'check_availability' || req.query?.action === 'availability') {
@@ -289,4 +292,5 @@ export default async function handler(req, res) {
     });
   }
 }
+
 
