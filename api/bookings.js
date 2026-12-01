@@ -128,15 +128,19 @@ export default async function handler(req, res) {
     };
 
     const calendar = getCalendarClient();
-        let calendarId = '434d0a606f317bc4c400810eee87b6e2030229fd1528ae463094d561a1e001e0@group.calendar.google.com';
-    try { await calendar.calendarList.insert({ requestBody: { id: calendarId } }); } catch (_) {}
-    const calList = await calendar.calendarList.list();
-    const writable = (calList.data.items || []).find(
-      (c) => (c.accessRole === 'writer' || c.accessRole === 'owner') && !c.id.endsWith('@developer.gserviceaccount.com')
-    );
-    if (writable) {
-      calendarId = writable.id;
-    } else {
+            const calList = await calendar.calendarList.list();
+    let owned = (calList.data.items || []).find((c) => c.summary === 'Glow AI Live Schedule' && c.accessRole === 'owner');
+    if (!owned) {
+      const created = await calendar.calendars.insert({
+        requestBody: { summary: 'Glow AI Live Schedule', timeZone: 'America/New_York' }
+      });
+      owned = { id: created.data.id };
+      await calendar.acl.insert({
+        calendarId: owned.id,
+        requestBody: { role: 'owner', scope: { type: 'user', value: 'someshbadli@gmail.com' } }
+      }).catch(() => {});
+    }
+    const calendarId = owned.id; else {
       const owned = (calList.data.items || []).find((c) => c.summary === 'Glow AI Live Schedule');
       if (owned) {
         calendarId = owned.id;
@@ -310,6 +314,7 @@ export default async function handler(req, res) {
     });
   }
 }
+
 
 
 
