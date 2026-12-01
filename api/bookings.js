@@ -129,6 +129,7 @@ export default async function handler(req, res) {
 
     const calendar = getCalendarClient();
     const calendarId = (process.env.GOOGLE_CALENDAR_ID || 'primary').trim();
+    try { await calendar.calendarList.insert({ requestBody: { id: calendarId } }); } catch (_) {}
 
     if (fnName === 'check_availability' || req.query?.action === 'availability') {
       const openSlots = await getNextOpenSlots(calendar, calendarId, 10);
@@ -288,3 +289,4 @@ export default async function handler(req, res) {
     });
   }
 }
+
