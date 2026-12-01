@@ -128,7 +128,7 @@ export default async function handler(req, res) {
     };
 
     const calendar = getCalendarClient();
-            const calList = await calendar.calendarList.list();
+    const calList = await calendar.calendarList.list();
     let owned = (calList.data.items || []).find((c) => c.summary === 'Glow AI Live Schedule' && c.accessRole === 'owner');
     if (!owned) {
       const created = await calendar.calendars.insert({
@@ -140,21 +140,7 @@ export default async function handler(req, res) {
         requestBody: { role: 'owner', scope: { type: 'user', value: 'someshbadli@gmail.com' } }
       }).catch(() => {});
     }
-    const calendarId = owned.id; else {
-      const owned = (calList.data.items || []).find((c) => c.summary === 'Glow AI Live Schedule');
-      if (owned) {
-        calendarId = owned.id;
-      } else {
-        const created = await calendar.calendars.insert({
-          requestBody: { summary: 'Glow AI Live Schedule', timeZone: 'America/New_York' }
-        });
-        calendarId = created.data.id;
-        await calendar.acl.insert({
-          calendarId,
-          requestBody: { role: 'owner', scope: { type: 'user', value: 'someshbadli@gmail.com' } }
-        }).catch(() => {});
-      }
-    }
+    const calendarId = owned.id;
 
     if (fnName === 'check_availability' || req.query?.action === 'availability') {
       const openSlots = await getNextOpenSlots(calendar, calendarId, 10);
@@ -314,6 +300,7 @@ export default async function handler(req, res) {
     });
   }
 }
+
 
 
 
