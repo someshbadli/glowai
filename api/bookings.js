@@ -1,4 +1,4 @@
-ï»¿import { Resend } from 'resend';
+import { Resend } from 'resend';
 import { createClient } from '@supabase/supabase-js';
 import { google } from 'googleapis';
 
@@ -247,6 +247,7 @@ export default async function handler(req, res) {
         description: `Patient: ${patient}\nPhone: ${phone}\nEmail: ${email}\nService: ${service}\nBooked via Glow AI Receptionist`,
         start: { dateTime: startDt.toISOString(), timeZone: 'America/New_York' },
         end: { dateTime: endDt.toISOString(), timeZone: 'America/New_York' },
+          colorId: '9',
       },
     });
 
@@ -281,7 +282,7 @@ export default async function handler(req, res) {
         await resend.emails.send({
           from: fromAddr,
           to: [email],
-          subject: `Appointment Confirmed (${apptCode}) â€” Richmond Aesthetic & Outpatient Center`,
+          subject: `Appointment Confirmed (${apptCode}) — Richmond Aesthetic & Outpatient Center`,
           html: `
             <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
               <h2 style="margin:0 0 12px;color:#111827;">Consultation Confirmed</h2>
@@ -290,7 +291,7 @@ export default async function handler(req, res) {
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Appointment ID</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;font-weight:bold;">${apptCode}</td></tr>
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Patient Name</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${patient}</td></tr>
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Date & Time</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${formattedTime}</td></tr>
-                <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Service / Provider</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${service} â€” Dr. Vance / Aesthetic Team</td></tr>
+                <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Service / Provider</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${service} — Dr. Vance / Aesthetic Team</td></tr>
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Location / Link</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">Richmond Aesthetic & Outpatient Center, Suite 400, Richmond, VA (or Telehealth Link upon request)</td></tr>
               </table>
               <p style="font-size:13px;color:#6b7280;">Need to reschedule or cancel? Simply call our clinic line anytime and mention your phone number or Appointment ID <strong>${apptCode}</strong>.</p>
@@ -309,7 +310,7 @@ export default async function handler(req, res) {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         access_key: web3Key,
-        subject: `Confirmed Appointment (${apptCode}) â€” ${patient}`,
+        subject: `Confirmed Appointment (${apptCode}) — ${patient}`,
         from_name: 'Glow AI Autonomous Receptionist',
         Appointment_ID: apptCode,
         Patient_Name: patient,
