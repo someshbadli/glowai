@@ -1,6 +1,20 @@
-import { Resend } from 'resend';
+ï»¿import { Resend } from 'resend';
 import { createClient } from '@supabase/supabase-js';
 import { google } from 'googleapis';
+
+const DOCTORS = [
+  { key: 'sarah', name: 'Dr. Sarah Mitchell', calendarSummary: 'Glow AI - Dr. Sarah Mitchell' },
+  { key: 'david', name: 'Dr. David Chen', calendarSummary: 'Glow AI - Dr. David Chen' },
+  { key: 'priya', name: 'Dr. Priya Patel', calendarSummary: 'Glow AI - Dr. Priya Patel' },
+];
+
+// Google Calendar Color IDs:
+// '11' = Tomato (Red - New AI Booking)
+// '5'  = Banana (Yellow - Existing / Pre-blocked Appointment)
+// '10' = Basil (Green - Consultation Finished)
+const COLOR_NEW_RED = '11';
+const COLOR_EXISTING_YELLOW = '5';
+const COLOR_FINISHED_GREEN = '10';
 
 function getCalendarClient() {
   if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
@@ -24,36 +38,126 @@ function getEasternOffset(dateObj) {
 
 function formatSlotLabel(isoStr) {
   const d = new Date(isoStr);
-  return d.toLocaleString('en-US', {
-    timeZone: 'America/New_York',
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }) + ' ET';
+  return (
+    d.toLocaleString('en-US', {
+      timeZone: 'America/New_York',
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }) + ' ET'
+  );
 }
 
-async function getNextOpenSlots(calendar, calendarId, maxSlots = 12) {
+function normalizeEmail(raw) {
+  if (!raw) return '';
+  let cleaned = String(raw).trim().toLowerCase();
+  if (cleaned.includes('no-email@') || cleaned === 'none' || cleaned === 'unlisted') {
+    return 'no-email@clinic-intake.local';
+  }
+  cleaned = cleaned
+    .replace(/\s+at\s+/g, '@')
+    .replace(/\s+dot\s+/g, '.')
+    .replace(/\s+/g, '');
+  return cleaned;
+}
+
+function resolveDoctors(doctorChoice) {
+  const q = String(doctorChoice || '').trim().toLowerCase();
+  if (!q || q === 'any' || q === 'any doctor') return DOCTORS;
+  const matched = DOCTORS.filter(
+    (d) =>
+      d.name.toLowerCase().includes(q) ||
+      q.includes(d.key) ||
+      (q.includes('mitchell') && d.key === 'sarah') ||
+      (q.includes('chen') && d.key === 'david') ||
+      (q.includes('patel') && d.key === 'priya')
+  );
+  return matched.length ? matched : DOCTORS;
+}
+
+async function ensureDoctorCalendars(calendar) {
+  const calList = await calendar.calendarList.list();
+  const existing = calList.data.items || [];
+  const resolved = [];
+
+  for (const doc of DOCTORS) {
+    let found = existing.find((c) => c.summary === doc.calendarSummary && c.accessRole === 'owner');
+    if (!found) {
+      const created = await calendar.calendars.insert({
+        requestBody: { summary: doc.calendarSummary, timeZone: 'America/New_York' },
+      });
+      found = { id: created.data.id };
+      await calendar.acl
+        .insert({
+          calendarId: found.id,
+          requestBody: { role: 'owner', scope: { type: 'user', value: 'someshbadli@gmail.com' } },
+        })
+        .catch(() => {});
+    }
+    resolved.push({ ...doc, calendarId: found.id });
+  }
+  return resolved;
+}
+
+async function markCompletedEventsGreen(calendar, doctorCalendars) {
+  const now = new Date();
+  const pastWindow = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+  for (const doc of doctorCalendars) {
+    const res = await calendar.events
+      .list({
+        calendarId: doc.calendarId,
+        timeMin: pastWindow.toISOString(),
+        timeMax: now.toISOString(),
+        singleEvents: true,
+      })
+      .catch(() => null);
+
+    const items = res?.data?.items || [];
+    for (const ev of items) {
+      if (
+        ev.status !== 'cancelled' &&
+        ev.end?.dateTime &&
+        new Date(ev.end.dateTime).getTime() <= now.getTime() &&
+        ev.colorId !== COLOR_FINISHED_GREEN
+      ) {
+        await calendar.events
+          .patch({
+            calendarId: doc.calendarId,
+            eventId: ev.id,
+            requestBody: { colorId: COLOR_FINISHED_GREEN },
+          })
+          .catch(() => {});
+      }
+    }
+  }
+}
+
+async function getNextOpenSlotsMulti(calendar, targetDoctors, maxSlots = 10) {
   const now = new Date();
   const timeMin = new Date(now.getTime() + 60 * 60 * 1000);
   const timeMax = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-  const eventsRes = await calendar.events.list({
-    calendarId,
-    timeMin: timeMin.toISOString(),
-    timeMax: timeMax.toISOString(),
-    singleEvents: true,
-    orderBy: 'startTime',
-  });
+  const busyByDoctor = {};
+  for (const doc of targetDoctors) {
+    const eventsRes = await calendar.events.list({
+      calendarId: doc.calendarId,
+      timeMin: timeMin.toISOString(),
+      timeMax: timeMax.toISOString(),
+      singleEvents: true,
+      orderBy: 'startTime',
+    });
 
-  const busy = (eventsRes.data.items || [])
-    .filter((e) => e.status !== 'cancelled' && e.start?.dateTime && e.end?.dateTime)
-    .map((e) => ({
-      start: new Date(e.start.dateTime).getTime(),
-      end: new Date(e.end.dateTime).getTime(),
-    }));
+    busyByDoctor[doc.key] = (eventsRes.data.items || [])
+      .filter((e) => e.status !== 'cancelled' && e.start?.dateTime && e.end?.dateTime)
+      .map((e) => ({
+        start: new Date(e.start.dateTime).getTime(),
+        end: new Date(e.end.dateTime).getTime(),
+      }));
+  }
 
   const slots = [];
   for (let dayOffset = 0; dayOffset <= 12 && slots.length < maxSlots; dayOffset++) {
@@ -83,13 +187,19 @@ async function getNextOpenSlots(calendar, calendarId, maxSlots = 12) {
         const endMs = startMs + 30 * 60 * 1000;
 
         if (startMs <= timeMin.getTime()) continue;
-        const overlaps = busy.some((b) => startMs < b.end && endMs > b.start);
-        if (!overlaps) {
+
+        const freeDoc = targetDoctors.find(
+          (doc) => !(busyByDoctor[doc.key] || []).some((b) => startMs < b.end && endMs > b.start)
+        );
+
+        if (freeDoc) {
           slots.push({
             startIso,
             endIso: new Date(endMs).toISOString(),
             label: formatSlotLabel(startIso),
             dateKey: `${yyyy}-${mm}-${dd}`,
+            doctorName: freeDoc.name,
+            doctorKey: freeDoc.key,
           });
         }
       }
@@ -111,7 +221,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
   try {
-    const rawBody = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const rawBody = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const toolCall =
       rawBody?.message?.toolCalls?.[0] ||
       rawBody?.message?.toolWithToolCallList?.[0]?.toolCall ||
@@ -129,32 +239,28 @@ export default async function handler(req, res) {
     };
 
     const calendar = getCalendarClient();
-    const calList = await calendar.calendarList.list();
-    let owned = (calList.data.items || []).find((c) => c.summary === 'Glow AI Live Schedule' && c.accessRole === 'owner');
-    if (!owned) {
-      const created = await calendar.calendars.insert({
-        requestBody: { summary: 'Glow AI Live Schedule', timeZone: 'America/New_York' }
-      });
-      owned = { id: created.data.id };
-      await calendar.acl.insert({
-        calendarId: owned.id,
-        requestBody: { role: 'owner', scope: { type: 'user', value: 'someshbadli@gmail.com' } }
-      }).catch(() => {});
-    }
-    const calendarId = owned.id;
+    const doctorCalendars = await ensureDoctorCalendars(calendar);
+
+    // Automatically turn finished past appointments Green (colorId: '10')
+    await markCompletedEventsGreen(calendar, doctorCalendars);
+
+    const visitType = String(args.visit_type || 'new').trim().toLowerCase();
+    const requestedDoctor = visitType === 'followup' ? args.doctor_choice : 'any';
+    const matchedKeys = new Set(resolveDoctors(requestedDoctor).map((d) => d.key));
+    const targetDoctors = doctorCalendars.filter((d) => matchedKeys.has(d.key));
 
     if (fnName === 'check_availability' || req.query?.action === 'availability') {
-      const openSlots = await getNextOpenSlots(calendar, calendarId, 10);
+      const openSlots = await getNextOpenSlotsMulti(calendar, targetDoctors, 10);
       if (!openSlots.length) {
         return reply('No open weekday slots found in the next 10 days.', { open_slots: [] });
       }
       const firstDay = openSlots[0].dateKey;
       const nextDay = openSlots.find((s) => s.dateKey !== firstDay);
       const summary = [
-        `Option 1 (Earliest): ${openSlots[0].label} | start_iso: ${openSlots[0].startIso}`,
-        openSlots[1] ? `Option 2: ${openSlots[1].label} | start_iso: ${openSlots[1].startIso}` : '',
-        nextDay ? `Next-Day Option: ${nextDay.label} | start_iso: ${nextDay.startIso}` : '',
-        `All open slots: ${openSlots.map((s) => `${s.label} (${s.startIso})`).join('; ')}`,
+        `Option 1 (Earliest): ${openSlots[0].label} with ${openSlots[0].doctorName} | start_iso: ${openSlots[0].startIso}`,
+        openSlots[1] ? `Option 2: ${openSlots[1].label} with ${openSlots[1].doctorName} | start_iso: ${openSlots[1].startIso}` : '',
+        nextDay ? `Next-Day Option: ${nextDay.label} with ${nextDay.doctorName} | start_iso: ${nextDay.startIso}` : '',
+        `All open slots: ${openSlots.map((s) => `${s.label} [${s.doctorName}] (${s.startIso})`).join('; ')}`,
       ]
         .filter(Boolean)
         .join('\n');
@@ -168,58 +274,69 @@ export default async function handler(req, res) {
         return reply('Please ask the caller for their phone number, email address, or full name to locate their existing appointment.');
       }
 
-      const existing = await calendar.events.list({
-        calendarId,
-        timeMin: new Date().toISOString(),
-        q: searchQuery,
-        singleEvents: true,
-        orderBy: 'startTime',
-      });
+      let foundMatch = null;
+      let foundCal = null;
 
-      const match = (existing.data.items || []).find((e) => e.status !== 'cancelled');
-      if (!match) {
+      for (const doc of doctorCalendars) {
+        const existing = await calendar.events.list({
+          calendarId: doc.calendarId,
+          timeMin: new Date().toISOString(),
+          q: searchQuery,
+          singleEvents: true,
+          orderBy: 'startTime',
+        });
+        const match = (existing.data.items || []).find((e) => e.status !== 'cancelled');
+        if (match) {
+          foundMatch = match;
+          foundCal = doc;
+          break;
+        }
+      }
+
+      if (!foundMatch) {
         return reply(`No upcoming appointment was found matching "${searchQuery}". Please double-check their phone number or email, or offer to book a new consultation.`);
       }
 
       if (fnName === 'lookup_appointment') {
-        const currentLabel = formatSlotLabel(match.start.dateTime);
-        return reply(`Found existing appointment: ${match.summary} scheduled for ${currentLabel} (Event ID: ${match.id}).`);
+        const currentLabel = formatSlotLabel(foundMatch.start.dateTime);
+        return reply(`Found existing appointment: ${foundMatch.summary} with ${foundCal.name} scheduled for ${currentLabel}.`);
       }
 
       if (fnName === 'cancel_appointment') {
-        await calendar.events.delete({ calendarId, eventId: match.id });
-        return reply(`Existing appointment (${match.summary}) has been canceled and the slot is now open.`);
+        await calendar.events.delete({ calendarId: foundCal.calendarId, eventId: foundMatch.id });
+        return reply(`Existing appointment (${foundMatch.summary}) with ${foundCal.name} has been canceled and the slot is now open.`);
       }
 
       const newStartRaw = args.new_start_iso || args.start_iso || args.start_time || args.slot_time;
       if (!newStartRaw || Number.isNaN(new Date(newStartRaw).getTime())) {
-        const openSlots = await getNextOpenSlots(calendar, calendarId, 4);
-        return reply(`Located ${match.summary}. Please offer these open times to reschedule: ${openSlots.map((s) => `${s.label} (${s.startIso})`).join('; ')}`);
+        const openSlots = await getNextOpenSlotsMulti(calendar, [foundCal], 4);
+        return reply(`Located ${foundMatch.summary}. Please offer these open times to reschedule: ${openSlots.map((s) => `${s.label} (${s.startIso})`).join('; ')}`);
       }
 
       const newStart = new Date(newStartRaw);
       const newEnd = new Date(newStart.getTime() + 30 * 60 * 1000);
       await calendar.events.patch({
-        calendarId,
-        eventId: match.id,
+        calendarId: foundCal.calendarId,
+        eventId: foundMatch.id,
         requestBody: {
           start: { dateTime: newStart.toISOString(), timeZone: 'America/New_York' },
           end: { dateTime: newEnd.toISOString(), timeZone: 'America/New_York' },
+          colorId: COLOR_NEW_RED,
         },
       });
 
-      return reply(`Rescheduled ${match.summary} to ${formatSlotLabel(newStart.toISOString())}.`);
+      return reply(`Rescheduled ${foundMatch.summary} with ${foundCal.name} to ${formatSlotLabel(newStart.toISOString())}.`);
     }
 
     const patient = (args.patient_name || 'Patient').trim();
     const phone = (args.patient_phone || rawBody?.message?.customer?.number || 'Unlisted').trim();
-    const email = (args.patient_email || 'Unlisted').trim();
+    const email = normalizeEmail(args.patient_email) || 'no-email@clinic-intake.local';
     const service = (args.service_name || args.service_reason || 'Consultation').trim();
     const rawTime = args.start_iso || args.start_time || args.slot_time || '';
 
     let startDt = rawTime && !Number.isNaN(new Date(rawTime).getTime()) ? new Date(rawTime) : null;
     if (!startDt) {
-      const openSlots = await getNextOpenSlots(calendar, calendarId, 1);
+      const openSlots = await getNextOpenSlotsMulti(calendar, targetDoctors, 1);
       if (!openSlots.length) {
         return reply('No open slots are currently available. Please offer a front-desk callback.');
       }
@@ -228,30 +345,40 @@ export default async function handler(req, res) {
     const endDt = new Date(startDt.getTime() + 30 * 60 * 1000);
     const formattedTime = formatSlotLabel(startDt.toISOString());
 
-    const conflictCheck = await calendar.events.list({
-      calendarId,
-      timeMin: startDt.toISOString(),
-      timeMax: endDt.toISOString(),
-      singleEvents: true,
-    });
-    const hasConflict = (conflictCheck.data.items || []).some((e) => e.status !== 'cancelled');
-    if (hasConflict) {
-      const alternatives = await getNextOpenSlots(calendar, calendarId, 3);
-      return reply(`That slot was just taken. Offer these next open slots instead: ${alternatives.map((s) => `${s.label} (${s.startIso})`).join('; ')}`);
+    // Find the first target doctor free at startDt..endDt
+    let chosenDoctor = null;
+    for (const doc of targetDoctors) {
+      const conflictCheck = await calendar.events.list({
+        calendarId: doc.calendarId,
+        timeMin: startDt.toISOString(),
+        timeMax: endDt.toISOString(),
+        singleEvents: true,
+      });
+      const hasConflict = (conflictCheck.data.items || []).some((e) => e.status !== 'cancelled');
+      if (!hasConflict) {
+        chosenDoctor = doc;
+        break;
+      }
+    }
+
+    if (!chosenDoctor) {
+      const alternatives = await getNextOpenSlotsMulti(calendar, targetDoctors, 3);
+      return reply(`That slot was just taken. Offer these next open slots instead: ${alternatives.map((s) => `${s.label} with ${s.doctorName} (${s.startIso})`).join('; ')}`);
     }
 
     const gcalRes = await calendar.events.insert({
-      calendarId,
+      calendarId: chosenDoctor.calendarId,
       requestBody: {
-        summary: `Consultation: ${patient} (${service})`,
-        description: `Patient: ${patient}\nPhone: ${phone}\nEmail: ${email}\nService: ${service}\nBooked via Glow AI Receptionist`,
+        summary: `[NEW] ${patient} â€” ${service} (${chosenDoctor.name})`,
+        description: `Visit Type: ${visitType === 'followup' ? 'Follow-Up' : 'New Consultation'}\nDoctor: ${chosenDoctor.name}\nPatient: ${patient}\nPhone: ${phone}\nEmail: ${email}\nService: ${service}\nBooked via Glow AI Receptionist`,
         start: { dateTime: startDt.toISOString(), timeZone: 'America/New_York' },
         end: { dateTime: endDt.toISOString(), timeZone: 'America/New_York' },
-          colorId: '9',
+        colorId: COLOR_NEW_RED,
       },
     });
 
     const gcalEventId = gcalRes.data.id;
+    const apptCode = gcalEventId.slice(0, 8).toUpperCase();
 
     const supabaseUrl = process.env.VITE_SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -260,11 +387,11 @@ export default async function handler(req, res) {
       await supabase.from('appointments').insert([
         {
           clinic_id: args.clinic_id || 'richmond-pilot-01',
-          clinic_name: 'Richmond Aesthetic & Outpatient Center',
+          clinic_name: 'Radiance Aesthetic Institute',
           patient_name: patient,
           patient_phone: phone,
           patient_email: email,
-          service_name: service,
+          service_name: `${service} (${chosenDoctor.name})`,
           slot_time: formattedTime,
           source: 'vapi_voice',
           status: 'confirmed',
@@ -272,34 +399,36 @@ export default async function handler(req, res) {
       ]);
     }
 
-        const apptCode = gcalEventId.slice(0, 8).toUpperCase();
-    let emailSentTo = null;
-
-    if (process.env.RESEND_API_KEY && email && email.includes('@')) {
+    let emailStatus = 'SMS fallback (no email provided)';
+    if (process.env.RESEND_API_KEY && email && email.includes('@') && email !== 'no-email@clinic-intake.local') {
       try {
         const resend = new Resend(process.env.RESEND_API_KEY);
-        const fromAddr = process.env.RESEND_FROM_EMAIL || 'Glow AI Clinic Concierge <onboarding@resend.dev>';
-        await resend.emails.send({
+        const fromAddr = process.env.RESEND_FROM_EMAIL || 'Glow AI Clinic Concierge <appointments@glowaiautomation.com>';
+        const sendResult = await resend.emails.send({
           from: fromAddr,
           to: [email],
-          subject: `Appointment Confirmed (${apptCode}) — Richmond Aesthetic & Outpatient Center`,
+          replyTo: 'appointments@glowaiautomation.com',
+          subject: `Appointment Confirmed (${apptCode}) â€” Radiance Aesthetic Institute`,
+          text: `Hi ${patient},\n\nYour appointment with ${chosenDoctor.name} is confirmed.\n\nAppointment ID: ${apptCode}\nProvider: ${chosenDoctor.name}\nDate & Time: ${formattedTime}\nReason: ${service}\nCallback Phone: ${phone}\n\nTo reschedule or cancel, call +1 (804) 259-1091.\n\nThank you,\nRadiance Aesthetic Institute`,
           html: `
             <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
               <h2 style="margin:0 0 12px;color:#111827;">Consultation Confirmed</h2>
-              <p style="color:#374151;">Hi <strong>${patient}</strong>, your appointment has been confirmed. Here are your details:</p>
+              <p style="color:#374151;">Hi <strong>${patient}</strong>, your appointment with <strong>${chosenDoctor.name}</strong> has been confirmed. Here are your details:</p>
               <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Appointment ID</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;font-weight:bold;">${apptCode}</td></tr>
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Patient Name</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${patient}</td></tr>
+                <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Provider</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${chosenDoctor.name}</td></tr>
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Date & Time</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${formattedTime}</td></tr>
-                <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Service / Provider</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${service} — Dr. Vance / Aesthetic Team</td></tr>
-                <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Location / Link</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">Richmond Aesthetic & Outpatient Center, Suite 400, Richmond, VA (or Telehealth Link upon request)</td></tr>
+                <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Visit Type / Reason</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${visitType === 'followup' ? 'Follow-Up' : 'New Consultation'} â€” ${service}</td></tr>
+                <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Location</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">Radiance Aesthetic Institute, Suite 400, Richmond, VA</td></tr>
               </table>
-              <p style="font-size:13px;color:#6b7280;">Need to reschedule or cancel? Simply call our clinic line anytime and mention your phone number or Appointment ID <strong>${apptCode}</strong>.</p>
+              <p style="font-size:13px;color:#6b7280;">Need to reschedule or cancel? Simply call +1 (804) 259-1091 anytime and mention your phone number or Appointment ID <strong>${apptCode}</strong>.</p>
             </div>
           `,
         });
-        emailSentTo = email;
+        emailStatus = sendResult?.error ? `Resend error: ${sendResult.error.message}` : `Sent to ${email}`;
       } catch (mailErr) {
+        emailStatus = `Exception: ${mailErr?.message || mailErr}`;
         console.error('[RESEND_EMAIL_ERROR]:', mailErr?.message || mailErr);
       }
     }
@@ -310,20 +439,25 @@ export default async function handler(req, res) {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         access_key: web3Key,
-        subject: `Confirmed Appointment (${apptCode}) — ${patient}`,
+        subject: `Confirmed Appointment (${apptCode}) â€” ${patient} (${chosenDoctor.name})`,
         from_name: 'Glow AI Autonomous Receptionist',
         Appointment_ID: apptCode,
+        Doctor: chosenDoctor.name,
+        Visit_Type: visitType,
         Patient_Name: patient,
         Patient_Phone: phone,
         Patient_Email: email,
+        Email_Delivery_Status: emailStatus,
         Service: service,
         Scheduled_Time: formattedTime,
       }),
     }).catch(() => {});
 
-    const confirmationText = `Consultation confirmed for ${patient} for ${service} on ${formattedTime}. Appointment ID is ${gcalEventId.slice(0, 8).toUpperCase()}.`;
+    const confirmationText = `Consultation confirmed for ${patient} with ${chosenDoctor.name} for ${service} on ${formattedTime}. Appointment ID is ${apptCode}.`;
     return reply(confirmationText, {
       calendar_event_id: gcalEventId,
+      doctor: chosenDoctor.name,
+      email_status: emailStatus,
       intake: { patient, phone, email, service, time: formattedTime },
     });
   } catch (err) {
@@ -334,10 +468,3 @@ export default async function handler(req, res) {
     });
   }
 }
-
-
-
-
-
-
-
