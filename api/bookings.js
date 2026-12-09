@@ -249,6 +249,48 @@ export default async function handler(req, res) {
     const matchedKeys = new Set(resolveDoctors(requestedDoctor).map((d) => d.key));
     const targetDoctors = doctorCalendars.filter((d) => matchedKeys.has(d.key));
 
+    // ZERO-LOOP CONSENT OPT-OUT: Instant Caller-ID Human Callback Alert
+    const toolName =
+      rawBody?.message?.toolCalls?.[0]?.function?.name ||
+      rawBody?.message?.toolWithToolCallList?.[0]?.toolCall?.function?.name ||
+      (typeof fnName !== 'undefined' ? fnName : null) ||
+      args?.action;
+
+    if (toolName === 'request_human_callback') {
+      const callerPhone =
+        rawBody?.message?.call?.customer?.number ||
+        args?.caller_phone ||
+        'Unknown Caller ID';
+
+      const timestampET = new Date().toLocaleString('en-US', {
+        timeZone: 'America/New_York',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+
+      if (process.env.RESEND_API_KEY) {
+        const resendClient = new Resend(process.env.RESEND_API_KEY);
+        await resendClient.emails
+          .send({
+            from: 'Glow AI Alerts <appointments@glowaiautomation.com>',
+            to: ['someshbadli@gmail.com'],
+            subject: `Direct Human Callback Requested ? ${callerPhone}`,
+            text: `A caller opted out of automated AI scheduling / recording and requested a direct human callback.\n\nCaller ID: ${callerPhone}\nTime (ET): ${timestampET}\n\nNo personal details were collected by the automated assistant. Please call them back directly.`,
+          })
+          .catch((e) => console.error('[CALLBACK_EMAIL_ERR]:', e.message));
+      }
+
+      const msg = 'Human callback alert dispatched to the clinic front desk.';
+      return res
+        .status(200)
+        .json(
+          typeof toolCallId !== 'undefined' && toolCallId
+            ? { results: [{ toolCallId, result: msg }] }
+            : { result: msg, success: true }
+        );
+    }
+
+
     if (fnName === 'check_availability' || req.query?.action === 'availability') {
       const openSlots = await getNextOpenSlotsMulti(calendar, targetDoctors, 10);
       if (!openSlots.length) {
@@ -468,3 +510,4 @@ export default async function handler(req, res) {
     });
   }
 }
+
