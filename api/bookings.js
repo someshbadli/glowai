@@ -469,7 +469,7 @@ export default async function handler(req, res) {
           to: [email],
           replyTo: 'appointments@glowaiautomation.com',
           subject: `Appointment Confirmed (${apptCode}) — Radiance Aesthetic Institute`,
-          text: `Hi ${patient},\n\nYour appointment with ${chosenDoctor.name} is confirmed.\n\nAppointment ID: ${apptCode}\nProvider: ${chosenDoctor.name}\nDate & Time: ${formattedTime}\nReason: ${service}\nCallback Phone: ${phone}\n\nUnconfirmed appointments are subject to cancellation. Click here to confirm: ${confirmUrl}\n\nTo reschedule or cancel, call +1 (804) 259-1091.\n\nThank you,\nRadiance Aesthetic Institute`,
+          text: `Hi ${patient},\n\nYour appointment with ${chosenDoctor.name} is confirmed.\n\nAppointment ID: ${apptCode}\nProvider: ${chosenDoctor.name}\nDate & Time: ${formattedTime}\nReason: ${service}\nCallback Phone: ${phone}\n\nPlease confirm at least 24 hours before your appointment. Unconfirmed appointments are subject to cancellation. Click here to confirm: ${confirmUrl}\n\nTo reschedule or cancel, call +1 (804) 259-1091.\n\nThank you,\nRadiance Aesthetic Institute`,
           html: `
             <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
               <h2 style="margin:0 0 12px;color:#111827;">Consultation Confirmed</h2>
@@ -487,7 +487,7 @@ export default async function handler(req, res) {
                 <a href="${confirmUrl}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 28px;border-radius:8px;">Confirm Appointment</a>
               </div>
               <p style="font-size:13px;color:#374151;line-height:1.5;margin:0 0 10px;">
-                If you have any questions or need to cancel, please call <strong>+1 (804) 259-1091</strong>. <strong>Unconfirmed appointments are subject to cancellation.</strong> We look forward to seeing you!
+                If you have any questions or need to cancel, please call <strong>+1 (804) 259-1091</strong>. <strong>Please confirm at least 24 hours before your appointment. Unconfirmed appointments are subject to cancellation.</strong> We look forward to seeing you!
               </p>
               <p style="font-size:13px;color:#6b7280;">Need to reschedule or cancel? Simply call +1 (804) 259-1091 anytime and mention your phone number or Appointment ID <strong>${apptCode}</strong>.</p>
             </div>
