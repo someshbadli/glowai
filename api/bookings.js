@@ -211,15 +211,29 @@ async function getNextOpenSlotsMulti(calendar, targetDoctors, maxSlots = 10) {
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const allowedOrigins = ['https://www.glowaiautomation.com', 'https://glowaiautomation.com', 'https://glowai-pearl.vercel.app'];
+  const reqOrigin = req.headers?.origin || '';
+  if (allowedOrigins.includes(reqOrigin)) res.setHeader('Access-Control-Allow-Origin', reqOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-  );
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-vapi-secret');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+
+  // WEBHOOK AUTH GUARD: Enforces timing-safe secret verification when VAPI_WEBHOOK_SECRET is configured
+  const expectedSecret = (process.env.VAPI_WEBHOOK_SECRET || '').trim();
+  if (expectedSecret) {
+    const authHdr = String(req.headers['authorization'] || '');
+    const bearer = authHdr.toLowerCase().startsWith('bearer ') ? authHdr.slice(7).trim() : '';
+    const providedSecret = String(req.headers['x-vapi-secret'] || bearer || '').trim();
+    const a = Buffer.from(expectedSecret, 'utf8');
+    const b = Buffer.from(providedSecret, 'utf8');
+    const isValid = a.length === b.length && crypto.timingSafeEqual(a, b);
+    if (!isValid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+  }
+
 
   try {
     const rawBody = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
@@ -469,7 +483,7 @@ export default async function handler(req, res) {
           to: [email],
           replyTo: 'appointments@glowaiautomation.com',
           subject: `Appointment Confirmed (${apptCode}) — Radiance Aesthetic Institute`,
-          text: `Hi ${patient},\n\nYour appointment with ${chosenDoctor.name} is confirmed.\n\nAppointment ID: ${apptCode}\nProvider: ${chosenDoctor.name}\nDate & Time: ${formattedTime}\nReason: ${service}\nCallback Phone: ${phone}\n\nPlease confirm at least 24 hours before your appointment. Unconfirmed appointments are subject to cancellation. Click here to confirm: ${confirmUrl}\n\nTo reschedule or cancel, call +1 (804) 259-1091.\n\nThank you,\nRadiance Aesthetic Institute`,
+          text: `Hi ${patient},\n\nYour appointment with ${chosenDoctor.name} is confirmed.\n\nAppointment ID: ${apptCode}\nProvider: ${chosenDoctor.name}\nDate & Time: ${formattedTime}\nReason: ${service}\nCallback Phone: ${phone}\n\nPlease confirm at least 24 hours before your appointment. Please confirm at least 24 hours before your appointment. Unconfirmed appointments are subject to cancellation. Click here to confirm: ${confirmUrl}\n\nTo reschedule or cancel, call +1 (804) 259-1091.\n\nThank you,\nRadiance Aesthetic Institute`,
           html: `
             <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
               <h2 style="margin:0 0 12px;color:#111827;">Consultation Confirmed</h2>
