@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 ﻿import { Resend } from 'resend';
 import { createClient } from '@supabase/supabase-js';
 import { google } from 'googleapis';
@@ -446,12 +447,29 @@ export default async function handler(req, res) {
       try {
         const resend = new Resend(process.env.RESEND_API_KEY);
         const fromAddr = process.env.RESEND_FROM_EMAIL || 'Glow AI Clinic Concierge <appointments@glowaiautomation.com>';
+
+    const _confirmEventId = typeof gcalEventId !== 'undefined' ? gcalEventId : (typeof booked !== 'undefined' ? booked?.event?.id || '' : '');
+    const _confirmCalId = typeof calendarId !== 'undefined' ? calendarId : (typeof chosenDoctor !== 'undefined' ? chosenDoctor?.calendarId || '' : '');
+    const _confirmCode = typeof apptCode !== 'undefined' ? apptCode : String(_confirmEventId).slice(0, 8).toUpperCase();
+    const _confirmSecret = process.env.CONFIRM_SECRET || process.env.RESEND_API_KEY || 'glowai-confirm-2026';
+    const _confirmSig = crypto.createHmac('sha256', _confirmSecret).update(`${_confirmEventId}|${_confirmCalId}|${_confirmCode}`).digest('hex').slice(0, 24);
+    const _confirmParams = new URLSearchParams({
+      id: _confirmEventId,
+      cal: _confirmCalId,
+      code: _confirmCode,
+      patient: typeof patient !== 'undefined' ? patient : 'Patient',
+      time: typeof formattedTime !== 'undefined' ? formattedTime : '',
+      doctor: typeof chosenDoctor !== 'undefined' ? (chosenDoctor?.name || '') : '',
+      sig: _confirmSig,
+    });
+    const confirmUrl = `https://www.glowaiautomation.com/api/confirm?${_confirmParams.toString()}`;
+
         const sendResult = await resend.emails.send({
           from: fromAddr,
           to: [email],
           replyTo: 'appointments@glowaiautomation.com',
           subject: `Appointment Confirmed (${apptCode}) — Radiance Aesthetic Institute`,
-          text: `Hi ${patient},\n\nYour appointment with ${chosenDoctor.name} is confirmed.\n\nAppointment ID: ${apptCode}\nProvider: ${chosenDoctor.name}\nDate & Time: ${formattedTime}\nReason: ${service}\nCallback Phone: ${phone}\n\nTo reschedule or cancel, call +1 (804) 259-1091.\n\nThank you,\nRadiance Aesthetic Institute`,
+          text: `Hi ${patient},\n\nYour appointment with ${chosenDoctor.name} is confirmed.\n\nAppointment ID: ${apptCode}\nProvider: ${chosenDoctor.name}\nDate & Time: ${formattedTime}\nReason: ${service}\nCallback Phone: ${phone}\n\nUnconfirmed appointments are subject to cancellation. Click here to confirm: ${confirmUrl}\n\nTo reschedule or cancel, call +1 (804) 259-1091.\n\nThank you,\nRadiance Aesthetic Institute`,
           html: `
             <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
               <h2 style="margin:0 0 12px;color:#111827;">Consultation Confirmed</h2>
@@ -464,6 +482,13 @@ export default async function handler(req, res) {
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Visit Type / Reason</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">${visitType === 'followup' ? 'Follow-Up' : 'New Consultation'} — ${service}</td></tr>
                 <tr><td style="padding:8px;border-bottom:1px solid #f3f4f6;color:#6b7280;">Location</td><td style="padding:8px;border-bottom:1px solid #f3f4f6;">Radiance Aesthetic Institute, Suite 400, Richmond, VA</td></tr>
               </table>
+              
+              <div style="margin:22px 0 18px;text-align:center;">
+                <a href="${confirmUrl}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 28px;border-radius:8px;">Confirm Appointment</a>
+              </div>
+              <p style="font-size:13px;color:#374151;line-height:1.5;margin:0 0 10px;">
+                If you have any questions or need to cancel, please call <strong>+1 (804) 259-1091</strong>. <strong>Unconfirmed appointments are subject to cancellation.</strong> We look forward to seeing you!
+              </p>
               <p style="font-size:13px;color:#6b7280;">Need to reschedule or cancel? Simply call +1 (804) 259-1091 anytime and mention your phone number or Appointment ID <strong>${apptCode}</strong>.</p>
             </div>
           `,
