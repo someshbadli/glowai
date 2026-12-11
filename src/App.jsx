@@ -614,7 +614,7 @@ export default function App() {
           {/* =============================================================== */}
           {/* 4. INTERACTIVE PHONE SHOWCASE (CALL ASSISTANT + CHAT ASSISTANT) */}
           {/* =============================================================== */}
-          <section id="solutions" className="bg-[#08291E] text-white py-16 text-white border-b border-[#D4AF37]/30">
+          <section id="solutions" className="solutions-wallpaper-bg bg-[#08291E] text-white py-16 border-b border-[#D4AF37]/30">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 {/* Left Column: Mode Switcher & Scenario Controls */}
@@ -762,7 +762,7 @@ export default function App() {
 
                 {/* Right Column: What We Handle + Focus Card */}
                 <div className="lg:col-span-4 space-y-5">
-                  <div className="bg-[#0D3B2B]/85 border border-[#D4AF37]/35 rounded-2xl p-6 space-y-4">
+                  <div className="bg-[#062017]/75 backdrop-blur-md border border-[#D4AF37]/45 rounded-2xl p-6 space-y-4 shadow-xl">
                     <h3 className="font-serif-editorial text-2xl font-bold text-[#F0D27A]">
                       What We Handle
                     </h3>
@@ -783,7 +783,7 @@ export default function App() {
                     </ul>
                   </div>
 
-                  <div className="rounded-2xl bg-gradient-to-br from-[#2B2314] via-[#1C2A22] to-[#0B2E22] border border-[#D4AF37]/40 p-6 text-center shadow-lg">
+                  <div className="rounded-2xl bg-[#062017]/75 backdrop-blur-md border border-[#D4AF37]/45 p-6 text-center shadow-xl">
                     <p className="font-serif-editorial italic text-xl sm:text-2xl text-[#F5DC89] leading-snug">
                       “Focus on what matters most — your patients.”
                     </p>
