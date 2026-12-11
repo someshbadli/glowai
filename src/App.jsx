@@ -320,7 +320,7 @@ export default function App() {
             </button>
             <button
               onClick={() => scrollToSection('onboard')}
-              className="gold-pill-btn inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-5 py-2.5 rounded-full"
+              className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-5 py-2.5 rounded-full"
             >
               Book a Demo <ArrowRight className="w-4 h-4" />
             </button>
@@ -349,7 +349,7 @@ export default function App() {
               <button onClick={openPortal} className="w-full py-2.5 rounded-full border border-[#D4AF37]/50 text-center text-xs font-bold">
                 Client / Partner Portal Login
               </button>
-              <button onClick={() => scrollToSection('onboard')} className="gold-pill-btn w-full py-3 rounded-full text-center text-xs font-extrabold">
+              <button onClick={() => scrollToSection('onboard')} className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer w-full py-3 rounded-full text-center text-xs font-extrabold">
                 Start 14-Day Free Trial →
               </button>
             </div>
@@ -369,7 +369,7 @@ export default function App() {
           {/* =============================================================== */}
           {/* 1. HERO SECTION (DEEP EMERALD + METALLIC GOLD + CONCIERGE CARD) */}
           {/* =============================================================== */}
-          <section className="emerald-hero-bg relative overflow-hidden border-b border-[#D4AF37]/30">
+          <section className="hero-wallpaper-bg bg-[#08291E] text-white relative overflow-hidden border-b border-[#D4AF37]/30">
             <div className="pointer-events-none absolute -top-24 right-1/4 w-[480px] h-[480px] rounded-full bg-[#D4AF37]/15 blur-3xl" />
             <div className="pointer-events-none absolute bottom-0 left-10 w-[340px] h-[340px] rounded-full bg-emerald-500/10 blur-3xl" />
 
@@ -403,7 +403,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-4 pt-1">
                     <button
                       onClick={() => scrollToSection('onboard')}
-                      className="gold-pill-btn inline-flex items-center gap-2.5 text-sm sm:text-base font-extrabold px-7 py-4 rounded-full"
+                      className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center gap-2.5 text-sm sm:text-base font-extrabold px-7 py-4 rounded-full"
                     >
                       <Calendar className="w-4 h-4" />
                       Start Your 14-Day Free Trial
@@ -614,7 +614,7 @@ export default function App() {
           {/* =============================================================== */}
           {/* 4. INTERACTIVE PHONE SHOWCASE (CALL ASSISTANT + CHAT ASSISTANT) */}
           {/* =============================================================== */}
-          <section id="solutions" className="emerald-band-bg py-16 text-white border-b border-[#D4AF37]/30">
+          <section id="solutions" className="bg-[#08291E] text-white py-16 text-white border-b border-[#D4AF37]/30">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 {/* Left Column: Mode Switcher & Scenario Controls */}
@@ -676,7 +676,7 @@ export default function App() {
                   <div className="pt-2">
                     <a
                       href="tel:+18042591091"
-                      className="gold-pill-btn inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-6 py-3.5 rounded-full"
+                      className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-6 py-3.5 rounded-full"
                     >
                       <Play className="w-4 h-4 fill-current" /> Dial Live Demo: +1 (804) 259-1091
                     </a>
@@ -851,7 +851,7 @@ export default function App() {
                 </div>
 
                 {/* Card 2: 12-Month Plan ($417/mo — BEST VALUE Featured Emerald Card) */}
-                <div className="emerald-card-featured rounded-3xl p-7 text-white relative flex flex-col justify-between">
+                <div className="bg-[#08291E] text-white border-2 border-[#D4AF37] shadow-2xl transition-transform duration-300 hover:-translate-y-1.5 rounded-3xl p-7 text-white relative flex flex-col justify-between">
                   <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#F0D27A] via-[#D4AF37] to-[#B88E23] text-[#08291E] text-xs font-extrabold uppercase tracking-wider px-5 py-1.5 rounded-full shadow-md whitespace-nowrap">
                     BEST VALUE • 2 MONTHS FREE
                   </div>
@@ -887,7 +887,7 @@ export default function App() {
 
                   <button
                     onClick={() => scrollToSection('onboard')}
-                    className="gold-pill-btn mt-7 w-full py-3.5 rounded-full font-extrabold text-sm"
+                    className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer mt-7 w-full py-3.5 rounded-full font-extrabold text-sm"
                   >
                     Claim Best Value Pilot →
                   </button>
@@ -958,7 +958,7 @@ export default function App() {
 
                 <button
                   onClick={() => scrollToSection('onboard')}
-                  className="gold-pill-btn shrink-0 inline-flex items-center gap-2 text-sm font-extrabold px-7 py-4 rounded-full"
+                  className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer shrink-0 inline-flex items-center gap-2 text-sm font-extrabold px-7 py-4 rounded-full"
                 >
                   Start Your Free Trial <ArrowRight className="w-4 h-4" />
                 </button>
@@ -1094,7 +1094,7 @@ export default function App() {
           {/* =============================================================== */}
           <section id="partners" className="bg-[#FAF6EE] py-16">
             <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-              <div className="emerald-band-bg rounded-3xl p-7 sm:p-9 text-white border border-[#D4AF37]/45 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
+              <div className="bg-[#08291E] text-white rounded-3xl p-7 sm:p-9 text-white border border-[#D4AF37]/45 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
                 <div className="space-y-2 max-w-xl">
                   <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F0D27A]">
                     <Sparkles className="w-4 h-4" /> Clinical & Channel Partner Program
@@ -1108,7 +1108,7 @@ export default function App() {
                 </div>
                 <button
                   onClick={openPortal}
-                  className="gold-pill-btn shrink-0 inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-6 py-3.5 rounded-full"
+                  className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer shrink-0 inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-6 py-3.5 rounded-full"
                 >
                   Open Partner Portal <ArrowRight className="w-4 h-4" />
                 </button>
@@ -1122,7 +1122,7 @@ export default function App() {
           {/* =============================================================== */}
           {/* 8. BOTTOM FOOTER CTA BANNER (EMERALD + GOLD + LOTUS)            */}
           {/* =============================================================== */}
-          <footer id="contact" className="emerald-hero-bg text-white border-t-2 border-[#D4AF37]/50">
+          <footer id="contact" className="bg-gradient-to-r from-[#062118] via-[#0B3627] to-[#062118] text-white border-t-2 border-[#D4AF37]/50">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col lg:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-4 text-center lg:text-left">
                 <LotusLogo className="w-14 h-11 shrink-0 hidden sm:block" />
@@ -1138,7 +1138,7 @@ export default function App() {
 
               <button
                 onClick={() => scrollToSection('onboard')}
-                className="gold-pill-btn inline-flex items-center gap-2 text-sm sm:text-base font-extrabold px-8 py-4 rounded-full shrink-0"
+                className="bg-gradient-to-r from-[#F4D882] via-[#D4AF37] to-[#B98E22] hover:from-[#F8E29C] hover:to-[#C99B29] text-[#072219] shadow-lg shadow-[#D4AF37]/30 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer inline-flex items-center gap-2 text-sm sm:text-base font-extrabold px-8 py-4 rounded-full shrink-0"
               >
                 <Calendar className="w-4 h-4" /> Book a Demo <ArrowRight className="w-4 h-4" />
               </button>
