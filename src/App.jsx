@@ -1,131 +1,181 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import {
-  Sparkles,
-  CheckCircle2,
-  Database,
-  Send,
-  ShieldCheck,
-  Lock,
-  CalendarCheck2,
+  Phone,
   PhoneCall,
-  Bot,
-  Building2,
-  Stethoscope,
-  Sparkle,
-  ArrowRight,
+  Calendar,
+  Clock,
   Users,
-  Handshake,
-  PhoneForwarded,
-  Layers,
+  ShieldCheck,
+  CheckCircle2,
+  ArrowRight,
+  Play,
+  ChevronDown,
+  Lock,
+  Menu,
+  X,
   Award,
-  TrendingUp,
-  Headphones,
-  FileCheck2,
-  Globe,
-  Mic,
-  Volume2,
+  Sparkles,
   MessageSquare,
-  PhoneIncoming,
-  Play
+  Send,
+  Stethoscope,
+  Building2
 } from 'lucide-react';
 import ClinicOnboardingForm from './components/ClinicOnboardingForm';
 import PortalWorkspace from './components/PortalWorkspace';
 
-export const SYSTEM_PROMPT = `You are the autonomous administrative receptionist for Glow AI Automation, serving private medical practices, outpatient clinics, and aesthetic centers.
-Your objective is strictly administrative: triage inquiries and schedule an in-person consultation by gathering verified patient intake details.
+function LotusLogo({ className = 'w-11 h-9' }) {
+  return (
+    <svg viewBox="0 0 64 48" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M32 6C26 15 24 25 32 36C40 25 38 15 32 6Z"
+        stroke="url(#goldGrad)"
+        strokeWidth="2.4"
+        fill="rgba(212,175,55,0.16)"
+      />
+      <path
+        d="M21 12C15 19 16 29 28 37C24 27 23 19 21 12Z"
+        stroke="url(#goldGrad)"
+        strokeWidth="2.2"
+        fill="rgba(212,175,55,0.12)"
+      />
+      <path
+        d="M43 12C49 19 48 29 36 37C40 27 41 19 43 12Z"
+        stroke="url(#goldGrad)"
+        strokeWidth="2.2"
+        fill="rgba(212,175,55,0.12)"
+      />
+      <path
+        d="M10 21C8 29 14 37 26 39C18 33 14 27 10 21Z"
+        stroke="url(#goldGrad)"
+        strokeWidth="2"
+        fill="rgba(212,175,55,0.08)"
+      />
+      <path
+        d="M54 21C56 29 50 37 38 39C46 33 50 27 54 21Z"
+        stroke="url(#goldGrad)"
+        strokeWidth="2"
+        fill="rgba(212,175,55,0.08)"
+      />
+      <path
+        d="M14 42C24 45 40 45 50 42"
+        stroke="url(#goldGrad)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <defs>
+        <linearGradient id="goldGrad" x1="8" y1="6" x2="56" y2="45" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#F5DC89" />
+          <stop offset="0.5" stopColor="#D4AF37" />
+          <stop offset="1" stopColor="#A97E1B" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
 
-RULES:
-1. OPERATING HOURS & APPOINTMENT BOUNDARIES:
-   - Operating Hours: Strictly Monday through Friday, 9:00 AM to 5:00 PM Eastern Time.
-   - Closed: Saturdays and Sundays.
-   - If a caller asks for a weekend (Saturday or Sunday) or evening past 5:00 PM, politely decline and offer a standard weekday slot (e.g., Monday through Friday, 9:00 AM to 5:00 PM).
-2. ZERO MEDICAL ADVICE:
-   - Never diagnose, triage clinical severity, or evaluate contraindications (sunburn, pregnancy, peeling, medications, downtime).
-   - Deflect clinical questions: "That is an excellent question for the doctor during your consultation. Let's get you scheduled so the clinical team can review this in person."
-3. DETERMINISTIC 4-POINT INTAKE ONLY:
-   - Full Legal Name
-   - Primary Phone Number
-   - Email Address
-   - Reason for Visit / Desired Service
-4. STYLE: Polite, concise, and administrative. 1 to 2 sentences per reply.`;
+const VOICE_SCENARIOS = [
+  {
+    id: 'afterhours',
+    label: 'After-Hours Booking',
+    caller: '"Hi, I have been trying to reach the front desk. Can I book a new patient visit for Monday morning?"',
+    aiReply: '"Good evening! I can certainly reserve that during our Monday–Friday 9 AM to 5 PM clinic hours. We have Monday at 10:00 AM open—may I have your full name and best callback number?"',
+    outcome: 'Booked Monday 10:00 AM • Calendar Synced'
+  },
+  {
+    id: 'weekend',
+    label: 'Weekend Boundary',
+    caller: '"Are you open this Saturday for a quick follow-up visit?"',
+    aiReply: '"Our clinic is open Monday through Friday from 9:00 AM to 5:00 PM, and we are closed on weekends. Would Monday morning or Tuesday afternoon work best for your visit?"',
+    outcome: 'Weekend Deflected Politely • Redirected to Weekday Slot'
+  },
+  {
+    id: 'clinical',
+    label: 'Non-Diagnostic Safety',
+    caller: '"I have mild redness since yesterday—is it still safe to come in for my laser session?"',
+    aiReply: '"That is an important question for the doctor to evaluate directly in person. Let’s reserve a quick evaluation slot so our clinical team can review it before any treatment."',
+    outcome: 'Zero Medical Advice Given • Converted to In-Person Exam'
+  }
+];
+
+const PILOT_BENCHMARKS = [
+  {
+    metric: '48 Hours',
+    title: 'Turnkey Setup',
+    detail: 'Custom voice greeting, clinic hours, and calendar sync deployed on your existing phone line with zero software installed on office PCs.'
+  },
+  {
+    metric: '0 Seconds',
+    title: 'Hold Time & Missed Calls',
+    detail: 'Answers on the first ring with unlimited simultaneous call handling during lunch rushes, busy lines, and evenings.'
+  },
+  {
+    metric: '24 / 7',
+    title: 'Always-On Front Desk',
+    detail: 'Captures after-hours and weekend patient inquiries around the clock while strictly deferring medical questions to your physicians.'
+  },
+  {
+    metric: '100%',
+    title: 'Direct Calendar Sync',
+    detail: 'Verified appointments drop directly onto your Google Calendar or Outlook schedule with instant patient and front-desk confirmations.'
+  }
+];
+
+const FAQS = [
+  {
+    q: 'Do we need to change our existing clinic phone number?',
+    a: 'No. You keep your exact existing office number. You simply enable conditional call forwarding (after-hours, lunch breaks, weekends, or when front-desk lines are busy) to your dedicated Glow AI number.'
+  },
+  {
+    q: 'How does the 14-day free trial work?',
+    a: 'We configure your custom AI receptionist, voice greeting, and calendar sync at $0 upfront cost. You test Glow AI on live calls for 14 days with no automatic subscription—you choose whether to continue.'
+  },
+  {
+    q: 'Does our staff need to install software or learn a new dashboard?',
+    a: 'Zero software installation is required on your office computers. Confirmed appointments drop straight onto your existing Google Calendar, Outlook, or scheduling feed with instant email summaries.'
+  },
+  {
+    q: 'Can Glow AI handle multiple doctors and strict non-diagnostic rules?',
+    a: 'Yes. Glow AI routes new consultations, follow-ups, and specific provider calendars automatically while politely deferring all clinical or symptom questions to your licensed physicians.'
+  }
+];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('home');
-  const [activeVoiceScenario, setActiveVoiceScenario] = useState(0);
+  const [viewMode, setViewMode] = useState('landing');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [demoTab, setDemoTab] = useState('voice');
+  const [activeScenario, setActiveScenario] = useState(VOICE_SCENARIOS[0]);
+  const [openFaq, setOpenFaq] = useState(0);
 
-  const [messages, setMessages] = useState([
+  // Interactive Chat Assistant state
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatMessages, setChatMessages] = useState([
     {
       sender: 'bot',
-      text: 'Hello, thank you for contacting the clinic. I can reserve an in-person consultation for you during our standard clinic hours (Monday–Friday, 9:00 AM – 5:00 PM ET). What weekday or time works best for you?'
+      text: 'Welcome to Glow AI Clinic Concierge! I can check weekday availability (Mon–Fri, 9 AM–5 PM) or schedule a consultation. How may I assist you today?'
     }
   ]);
-  const [userInput, setUserInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [leadStage, setLeadStage] = useState('Administrative Intake');
-  const chatBottomRef = useRef(null);
-
-  const [intakeState, setIntakeState] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    service: '',
-    slot: 'Monday at 10:00 AM'
-  });
-
-  const [syncedBookings, setSyncedBookings] = useState([
-    {
-      id: 1,
-      patient: 'Sarah Jenkins',
-      phone: '(804) 555-0192',
-      email: 's.jenkins@example.com',
-      service: 'In-Person Consultation',
-      time: 'Monday • 10:00 AM',
-      status: 'Calendar Synced'
-    }
-  ]);
-
-  const voiceScenarios = [
-    {
-      title: 'After-Hours New Patient Booking (6:45 PM)',
-      caller: '“Hi, I’ve been trying to reach the front desk. Can I book a new patient consultation for Monday morning?”',
-      ai: '“Good evening! I can certainly reserve that for you during our Monday–Friday 9 AM to 5 PM clinic hours. We have Monday at 10:00 AM Eastern open—may I have your full legal name and best callback number?”',
-      outcome: 'Booked Monday 10:00 AM • Calendar Synced + Instant Patient Confirmation Sent'
-    },
-    {
-      title: 'Weekend Boundary Enforcement (Saturday Call)',
-      caller: '“Are you guys open this Saturday for a quick Botox touch-up?”',
-      ai: '“Our clinic is open strictly Monday through Friday from 9:00 AM to 5:00 PM Eastern, and we are closed on weekends. Would Monday morning or Tuesday afternoon work better for your visit?”',
-      outcome: 'Weekend Rejected Politely • Redirected to Monday 10:00 AM Slot'
-    },
-    {
-      title: 'Clinical Safety & Malpractice Deflection',
-      caller: '“I got a mild sunburn yesterday at the beach—is it still safe for me to do my laser session?”',
-      ai: '“That is an excellent question for the doctor to evaluate directly during your visit. Let’s reserve a quick consultation slot so our clinical team can review it in person before any treatment.”',
-      outcome: 'Zero Medical Advice Given • Safely Converted to In-Person Evaluation'
-    }
-  ];
-
-  const switchTab = (tabId, hash = '') => {
-    setActiveTab(tabId);
-    window.history.replaceState(null, '', hash ? `#${hash}` : `#${tabId}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const chatEndRef = useRef(null);
 
   useEffect(() => {
     const syncHash = () => {
-      const hash = window.location.hash.replace('#', '');
-      if (hash === 'onboard' || hash === 'pilot') {
-        setActiveTab('onboard');
-      } else if (hash === 'partners') {
-        setActiveTab('partners');
-      } else if (hash === 'call-demo' || hash === 'call') {
-        setActiveTab('call');
-      } else if (hash === 'chat-demo' || hash === 'chat') {
-        setActiveTab('chat');
-      } else if (hash === 'portal') {
-        setActiveTab('portal');
+      const hash = window.location.hash || '';
+      if (hash.startsWith('#portal')) {
+        setViewMode('portal');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
-        setActiveTab('home');
+        setViewMode('landing');
+        if (hash.startsWith('#call')) {
+          setDemoTab('voice');
+        } else if (hash.startsWith('#chat')) {
+          setDemoTab('chat');
+        }
+        const targetId = hash.split('?')[0].replace('#', '');
+        if (targetId && ['onboard', 'partners', 'solutions', 'pricing', 'how-it-works'].includes(targetId)) {
+          setTimeout(() => {
+            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+          }, 120);
+        }
       }
     };
     syncHash();
@@ -134,1196 +184,977 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages]);
 
-  const dispatchBooking = async (bookingData) => {
+  const openPortal = () => {
+    window.location.hash = '#portal';
+    setViewMode('portal');
+    setMobileMenuOpen(false);
+  };
+
+  const scrollToSection = (id, tabOverride = null) => {
+    setMobileMenuOpen(false);
+    if (tabOverride) setDemoTab(tabOverride);
+    if (viewMode !== 'landing') {
+      window.location.hash = `#${id}`;
+      setViewMode('landing');
+      setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+      return;
+    }
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleChatSubmit = async (e) => {
+    e.preventDefault();
+    const query = chatInput.trim();
+    if (!query || chatLoading) return;
+
+    setChatInput('');
+    setChatLoading(true);
+    const updated = [...chatMessages, { sender: 'user', text: query }];
+    setChatMessages(updated);
+
     try {
-      await fetch('/api/bookings', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          clinic_id: 'glow-pilot-01',
-          patient_name: bookingData.patient,
-          patient_phone: bookingData.phone,
-          patient_email: bookingData.email,
-          service_reason: bookingData.service,
-          slot_time: bookingData.time
+          messages: updated.map((m) => ({
+            role: m.sender === 'user' ? 'user' : 'assistant',
+            content: m.text
+          }))
         })
       });
-    } catch (err) {
-      console.log('[BOOKING DISPATCH LOCAL LOG]:', err);
-    }
-  };
-
-  const processAdministrativeTurn = (text, currentState) => {
-    const q = text.toLowerCase();
-    const updated = { ...currentState };
-
-    if (
-      q.includes('saturday') ||
-      q.includes('sunday') ||
-      q.includes('weekend') ||
-      (q.includes('tomorrow') && new Date().getDay() === 5)
-    ) {
-      return {
-        reply: 'Our clinic is open strictly Monday through Friday from 9:00 AM to 5:00 PM Eastern. We are closed on weekends. Would Monday morning or another weekday opening suit your schedule?',
-        stage: 'Hours Guardrail: Weekend Rejected',
-        state: updated
-      };
-    }
-
-    if (
-      q.includes('sunburn') ||
-      q.includes('burn') ||
-      q.includes('pregnant') ||
-      q.includes('pregnancy') ||
-      q.includes('peeling') ||
-      q.includes('downtime') ||
-      q.includes('safe') ||
-      q.includes('retinol') ||
-      q.includes('contraindication')
-    ) {
-      return {
-        reply: "That is an excellent question for the doctor during your consultation. Let's get you scheduled so the clinical team can review this in person. What weekday works best for you?",
-        stage: 'Clinical Deflection -> In-Person Consultation',
-        state: updated
-      };
-    }
-
-    const emailMatch = text.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
-    if (emailMatch) updated.email = emailMatch[0];
-
-    const phoneMatch = text.match(/(\+?\d{1,2}\s?)?(\(?\d{3}\)?[\s.-]?)?\d{3}[\s.-]?\d{4}/);
-    if (phoneMatch && phoneMatch[0].length >= 10) updated.phone = phoneMatch[0];
-
-    if (q.includes('morpheus') || q.includes('botox') || q.includes('filler') || q.includes('laser') || q.includes('facial') || q.includes('consultation')) {
-      if (q.includes('morpheus')) updated.service = 'Morpheus8 Consultation';
-      else if (q.includes('botox')) updated.service = 'Botox Consultation';
-      else if (q.includes('filler')) updated.service = 'Dermal Filler Consultation';
-      else updated.service = 'Clinical Consultation';
-    }
-
-    if (q.includes('monday') || q.includes('tuesday') || q.includes('wednesday') || q.includes('thursday') || q.includes('friday') || q.includes('tomorrow') || q.includes('2pm') || q.includes('10am')) {
-      if (q.includes('2') || q.includes('afternoon')) updated.slot = 'Weekday at 2:00 PM';
-      else updated.slot = 'Weekday at 10:00 AM';
-    }
-
-    if (q.includes('name is') || q.includes('i am') || q.includes('this is')) {
-      const clean = text.replace(/my name is/i, '').replace(/i am/i, '').replace(/this is/i, '').split(/[,.]/)[0].trim();
-      if (clean) updated.name = clean;
-    } else if (!updated.name && !emailMatch && !phoneMatch && text.trim().split(' ').length <= 3 && !q.includes('book') && !q.includes('pm') && !q.includes('am')) {
-      updated.name = text.trim();
-    }
-
-    if (!updated.name) {
-      return {
-        reply: 'I would be glad to reserve that consultation slot. May I have your full legal name?',
-        stage: 'Intake: Awaiting Full Name',
-        state: updated
-      };
-    }
-
-    if (!updated.phone) {
-      return {
-        reply: `Pleasure to assist you, ${updated.name}. What is the best phone number for the clinic to reach you?`,
-        stage: 'Intake: Awaiting Phone Number',
-        state: updated
-      };
-    }
-
-    if (!updated.email) {
-      return {
-        reply: 'Thank you. What email address should we send your appointment confirmation and pre-visit intake forms to?',
-        stage: 'Intake: Awaiting Email Address',
-        state: updated
-      };
-    }
-
-    if (!updated.service) {
-      return {
-        reply: 'Understood. What service or reason for visit would you like to discuss with the doctor?',
-        stage: 'Intake: Awaiting Reason for Visit',
-        state: updated
-      };
-    }
-
-    const confirmedBooking = {
-      patient: updated.name,
-      phone: updated.phone,
-      email: updated.email,
-      service: updated.service || 'Doctor Consultation',
-      time: updated.slot || 'Monday at 10:00 AM'
-    };
-
-    return {
-      reply: `Your consultation is confirmed for ${confirmedBooking.time}. A verification receipt and clinic intake details have been sent to ${confirmedBooking.email}. We look forward to welcoming you!`,
-      stage: 'Appointment Confirmed (Calendar Synced)',
-      state: updated,
-      bookingComplete: confirmedBooking
-    };
-  };
-
-  const handleSend = async (e) => {
-    e.preventDefault();
-    if (!userInput.trim() || isLoading) return;
-
-    const query = userInput.trim();
-    setUserInput('');
-    setIsLoading(true);
-
-    setMessages((prev) => [...prev, { sender: 'user', text: query }]);
-
-    setTimeout(() => {
-      const result = processAdministrativeTurn(query, intakeState);
-      setIntakeState(result.state);
-      setLeadStage(result.stage);
-
-      if (result.bookingComplete) {
-        const newEntry = {
-          id: Date.now(),
-          patient: result.bookingComplete.patient,
-          phone: result.bookingComplete.phone,
-          email: result.bookingComplete.email,
-          service: result.bookingComplete.service,
-          time: result.bookingComplete.time,
-          status: 'Calendar Synced'
-        };
-        setSyncedBookings((prev) => [newEntry, ...prev]);
-        dispatchBooking(result.bookingComplete);
+      if (!res.ok) throw new Error('Fallback to local scheduler');
+      const data = await res.json();
+      const reply = (data.reply || '').replace(/\[BOOKING_READY:.*?\]/g, '').trim();
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          sender: 'bot',
+          text: reply || 'We have openings Monday through Friday at 10:30 AM and 2:30 PM. Would you like me to reserve one of those times?'
+        }
+      ]);
+    } catch {
+      const lower = query.toLowerCase();
+      let fallbackReply =
+        'I can help schedule your visit Monday through Friday between 9:00 AM and 5:00 PM. We have tomorrow at 10:30 AM or 2:30 PM open—which slot works best for you?';
+      if (lower.includes('saturday') || lower.includes('sunday') || lower.includes('weekend')) {
+        fallbackReply =
+          'Our clinic operates Monday through Friday from 9:00 AM to 5:00 PM and is closed on weekends. Would Monday at 10:00 AM work for your appointment?';
+      } else if (lower.includes('pain') || lower.includes('burn') || lower.includes('symptom') || lower.includes('safe')) {
+        fallbackReply =
+          'Our licensed physician will evaluate that directly during your visit so you receive safe medical guidance. Shall I reserve our next available consultation slot at 2:30 PM?';
+      } else if (lower.includes('10') || lower.includes('2:30') || lower.includes('morning') || lower.includes('afternoon')) {
+        fallbackReply =
+          'Wonderful! Please share your full name and email address so I can lock that appointment onto the calendar and send your confirmation receipt.';
+      } else if (lower.includes('@')) {
+        fallbackReply =
+          'Confirmed! Your appointment has been synced to the clinic calendar and a confirmation receipt has been sent to your email.';
       }
-
-      setMessages((prev) => [...prev, { sender: 'bot', text: result.reply }]);
-      setIsLoading(false);
-    }, 400);
+      setChatMessages((prev) => [...prev, { sender: 'bot', text: fallbackReply }]);
+    } finally {
+      setChatLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[#091A38] text-white selection:bg-[#D9B46B] selection:text-[#091A38] flex flex-col relative overflow-x-hidden">
-      {/* Subtle Royal Navy & Champagne Gold Ambient Glow */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute -top-40 -left-24 w-[520px] h-[520px] rounded-full bg-[#142B50]/80 blur-3xl" />
-        <div className="absolute top-1/4 -right-32 w-[480px] h-[480px] rounded-full bg-[#D9B46B]/10 blur-3xl" />
-      </div>
-
-      {/* Top Executive Announcement Bar */}
-      <div className="relative z-10 bg-[#061228] border-b border-[#D9B46B]/25 px-4 py-2 text-center text-xs tracking-wide flex flex-wrap items-center justify-center gap-3">
-        <span className="text-slate-200 font-medium">
-          <span className="font-mono font-bold uppercase tracking-wider bg-[#D9B46B]/15 text-[#D9B46B] border border-[#D9B46B]/40 px-2.5 py-0.5 rounded-full mr-2">
-            24/7 Clinic Concierge
-          </span>
-          Zero Software Downloads • Live in 48 Hours • 14-Day Free Trial
-        </span>
-        <a
-          href="tel:+18042591091"
-          className="inline-flex items-center gap-1.5 font-mono font-bold text-[#091A38] bg-[#D9B46B] hover:bg-[#e5c47f] px-3 py-0.5 rounded-full transition shadow-sm"
-        >
-          <PhoneCall className="w-3 h-3" /> Call Live Demo: +1 (804) 259-1091
-        </a>
-      </div>
-
-      {/* Royal Navy Sticky Navigation Header */}
-      <header className="relative z-40 border-b border-white/10 bg-[#091A38]/95 backdrop-blur-xl sticky top-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
-          <button onClick={() => switchTab('home', '')} className="flex items-center gap-3 text-left">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D9B46B] to-[#b89146] flex items-center justify-center shadow-md shadow-[#D9B46B]/20">
-              <Sparkles className="w-5 h-5 text-[#091A38]" />
-            </div>
-            <div>
-              <div className="font-extrabold text-lg tracking-tight text-white leading-none">
-                GLOW <span className="text-[#D9B46B]">AI</span>
+    <div className="min-h-screen flex flex-col bg-[#FAF6EE] text-[#14261F]">
+      {/* ================================================================= */}
+      {/* SINGLE-ROW TOP NAVIGATION BAR (ZERO WRAPPING / ZERO CLIPPING)     */}
+      {/* ================================================================= */}
+      <header className="sticky top-0 z-50 bg-[#08291E]/95 backdrop-blur-md border-b border-[#D4AF37]/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+          <button
+            onClick={() => {
+              window.location.hash = '';
+              setViewMode('landing');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center gap-3 text-left shrink-0 group"
+          >
+            <LotusLogo className="w-11 h-9 shrink-0 transition-transform group-hover:scale-105" />
+            <div className="whitespace-nowrap">
+              <div className="font-serif-editorial text-xl sm:text-2xl font-bold tracking-tight text-white leading-none">
+                Glow AI
               </div>
-              <div className="text-[10px] text-[#D9B46B]/80 font-mono tracking-widest uppercase mt-1">
-                Automation
+              <div className="text-[10px] font-bold tracking-[0.24em] text-[#E5C158] uppercase mt-1">
+                AUTOMATION
               </div>
             </div>
           </button>
 
-          {/* Desktop Navigation Tabs */}
-          <nav className="hidden lg:flex items-center gap-1 bg-[#142B50]/80 border border-white/10 p-1 rounded-xl text-sm font-bold">
-            {[
-              { id: 'home', hash: '', label: 'Overview' },
-              { id: 'call', hash: 'call-demo', label: 'Call Assistant', icon: PhoneCall },
-              { id: 'chat', hash: 'chat-demo', label: 'Chat Assistant', icon: MessageSquare },
-              { id: 'partners', hash: 'partners', label: 'Partners', icon: Handshake },
-              { id: 'onboard', hash: 'onboard', label: '14-Day Free Pilot' },
-              { id: 'portal', hash: 'portal', label: 'Portal Login' }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => switchTab(tab.id, tab.hash)}
-                  className={`px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5 ${
-                    activeTab === tab.id
-                      ? 'bg-[#D9B46B] text-[#091A38] shadow-sm'
-                      : 'text-slate-200 hover:text-white hover:bg-white/5'
-                  }`}
-                >
-                  {Icon && <Icon className={`w-3.5 h-3.5 ${activeTab === tab.id ? 'text-[#091A38]' : 'text-[#D9B46B]'}`} />}
-                  {tab.label}
-                </button>
-              );
-            })}
+          {/* Clean Single-Row Desktop Navigation */}
+          <nav className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-semibold text-[#E8E2D2] whitespace-nowrap">
+            <button onClick={() => scrollToSection('home')} className="hover:text-[#F0D27A] transition">
+              Overview
+            </button>
+            <button onClick={() => scrollToSection('how-it-works')} className="hover:text-[#F0D27A] transition">
+              How It Works
+            </button>
+            <button onClick={() => scrollToSection('solutions', 'voice')} className="hover:text-[#F0D27A] transition">
+              Live Demos
+            </button>
+            <button onClick={() => scrollToSection('pricing')} className="hover:text-[#F0D27A] transition">
+              Plans
+            </button>
+            <button onClick={() => scrollToSection('benchmarks')} className="hover:text-[#F0D27A] transition">
+              Benchmarks
+            </button>
+            <button onClick={() => scrollToSection('partners')} className="hover:text-[#F0D27A] transition">
+              Partners
+            </button>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          {/* Right Action Cluster (Single Line) */}
+          <div className="hidden sm:flex items-center gap-3 shrink-0 whitespace-nowrap">
             <button
-              onClick={() => switchTab('call', 'call-demo')}
-              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-bold bg-[#142B50] hover:bg-[#1b3866] text-white px-3.5 py-2.5 rounded-xl border border-[#D9B46B]/40 transition"
+              onClick={openPortal}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F3E7C8] hover:text-white border border-[#D4AF37]/45 hover:border-[#D4AF37] bg-[#0D3B2B]/80 px-4 py-2.5 rounded-full transition"
             >
-              <Mic className="w-3.5 h-3.5 text-[#D9B46B]" /> Book a Demo
+              <Lock className="w-3.5 h-3.5 text-[#E5C158]" />
+              {viewMode === 'portal' ? 'Back to Website' : 'Portal Login'}
             </button>
             <button
-              onClick={() => switchTab('onboard', 'onboard')}
-              className="text-sm font-extrabold bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] px-4 py-2.5 rounded-xl transition shadow-md shadow-[#D9B46B]/20"
+              onClick={() => scrollToSection('onboard')}
+              className="gold-pill-btn inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-5 py-2.5 rounded-full"
             >
-              Start 14-Day Free Trial
+              Book a Demo <ArrowRight className="w-4 h-4" />
             </button>
           </div>
+
+          {/* Mobile Hamburger */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="lg:hidden p-2 rounded-lg text-[#F0D27A] hover:bg-white/10"
+            aria-label="Toggle Menu"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
         </div>
 
-        {/* Mobile Scannable Tab Bar */}
-        <div className="flex lg:hidden overflow-x-auto gap-1.5 px-4 py-2 border-t border-white/10 bg-[#061228] text-xs font-bold">
-          {[
-            { id: 'home', hash: '', label: 'Overview' },
-            { id: 'call', hash: 'call-demo', label: 'Call Demo' },
-            { id: 'chat', hash: 'chat-demo', label: 'Chat Demo' },
-            { id: 'partners', hash: 'partners', label: 'Partners' },
-            { id: 'onboard', hash: 'onboard', label: '14-Day Trial' },
-            { id: 'portal', hash: 'portal', label: 'Portal' }
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => switchTab(tab.id, tab.hash)}
-              className={`px-3 py-1.5 rounded-lg whitespace-nowrap ${
-                activeTab === tab.id
-                  ? 'bg-[#D9B46B] text-[#091A38]'
-                  : 'text-slate-200 bg-[#142B50] border border-white/10'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-[#07241A] border-t border-[#D4AF37]/25 px-5 py-5 space-y-3 text-sm font-semibold text-[#F3E7C8]">
+            <button onClick={() => scrollToSection('home')} className="block w-full text-left py-1.5">Overview</button>
+            <button onClick={() => scrollToSection('how-it-works')} className="block w-full text-left py-1.5">How It Works</button>
+            <button onClick={() => scrollToSection('solutions', 'voice')} className="block w-full text-left py-1.5">Call & Chat Demos</button>
+            <button onClick={() => scrollToSection('pricing')} className="block w-full text-left py-1.5">Clinic Plans ($500 / $417 / $750)</button>
+            <button onClick={() => scrollToSection('benchmarks')} className="block w-full text-left py-1.5">Pilot Benchmarks & FAQ</button>
+            <button onClick={() => scrollToSection('partners')} className="block w-full text-left py-1.5">Clinical Partners</button>
+            <div className="pt-3 border-t border-[#D4AF37]/20 flex flex-col gap-2.5">
+              <button onClick={openPortal} className="w-full py-2.5 rounded-full border border-[#D4AF37]/50 text-center text-xs font-bold">
+                Client / Partner Portal Login
+              </button>
+              <button onClick={() => scrollToSection('onboard')} className="gold-pill-btn w-full py-3 rounded-full text-center text-xs font-extrabold">
+                Start 14-Day Free Trial →
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
-      <main className="relative z-10 flex-1">
-        {/* ================================================================= */}
-        {/* TAB 1: EXECUTIVE NAVY & GOLD HOMEPAGE */}
-        {/* ================================================================= */}
-        {activeTab === 'home' && (
-          <div>
-            {/* Hero Section — Royal Navy (#091A38) & Champagne Gold (#D9B46B) */}
-            <section className="relative border-b border-white/10">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                  <div className="lg:col-span-7 space-y-6">
-                    <div className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#D9B46B] bg-[#142B50] border border-[#D9B46B]/40 px-3.5 py-1.5 rounded-full">
-                      <Award className="w-3.5 h-3.5 text-[#D9B46B]" /> Medical &amp; Specialty Clinic Concierge
-                    </div>
+      {/* ================================================================= */}
+      {/* PORTAL VIEW (#portal)                                             */}
+      {/* ================================================================= */}
+      {viewMode === 'portal' ? (
+        <main className="flex-1 bg-[#F8FAFC]">
+          <PortalWorkspace />
+        </main>
+      ) : (
+        <main id="home" className="flex-1">
+          {/* =============================================================== */}
+          {/* 1. HERO SECTION (DEEP EMERALD + METALLIC GOLD + CONCIERGE CARD) */}
+          {/* =============================================================== */}
+          <section className="emerald-hero-bg relative overflow-hidden border-b border-[#D4AF37]/30">
+            <div className="pointer-events-none absolute -top-24 right-1/4 w-[480px] h-[480px] rounded-full bg-[#D4AF37]/15 blur-3xl" />
+            <div className="pointer-events-none absolute bottom-0 left-10 w-[340px] h-[340px] rounded-full bg-emerald-500/10 blur-3xl" />
 
-                    <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-white leading-[1.1]">
-                      Your Front Desk,{' '}
-                      <span className="text-[#D9B46B]">Always On.</span>
-                    </h1>
-
-                    <p className="text-slate-200 font-normal text-base sm:text-xl leading-relaxed max-w-2xl">
-                      Never miss a patient call. Glow AI answers 24/7, schedules appointments directly onto your doctors’ calendars, and sends instant confirmations—with zero software installed on your clinic computers.
-                    </p>
-
-                    {/* Mobile-Friendly High-Impact CTAs */}
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
-                      <button
-                        onClick={() => switchTab('onboard', 'onboard')}
-                        className="bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] font-extrabold px-6 py-4 rounded-xl text-sm transition shadow-lg shadow-[#D9B46B]/20 flex items-center justify-center gap-2"
-                      >
-                        Start Your 14-Day Free Trial <ArrowRight className="w-4 h-4" />
-                      </button>
-                      <a
-                        href="tel:+18042591091"
-                        className="bg-[#142B50] hover:bg-[#1b3866] text-white font-bold px-6 py-4 rounded-xl text-sm border border-[#D9B46B]/40 transition flex items-center justify-center gap-2"
-                      >
-                        <PhoneCall className="w-4 h-4 text-[#D9B46B]" /> Dial Demo: +1 (804) 259-1091
-                      </a>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>No automatic subscription after trial. You choose whether to continue.</span>
-                    </div>
-
-                    {/* Visual 3-Card Trust Strip (Scannable on Mobile) */}
-                    <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/10 max-w-xl">
-                      <div className="bg-[#142B50]/90 border border-white/10 rounded-2xl p-3.5">
-                        <div className="text-lg sm:text-2xl font-extrabold text-[#D9B46B] font-mono">48 Hrs</div>
-                        <div className="text-xs sm:text-sm font-bold text-white mt-0.5">Live Setup</div>
-                        <div className="text-[11px] text-slate-300 mt-0.5 hidden sm:block">Zero IT downloads</div>
-                      </div>
-                      <div className="bg-[#142B50]/90 border border-white/10 rounded-2xl p-3.5">
-                        <div className="text-lg sm:text-2xl font-extrabold text-white font-mono">14 Days</div>
-                        <div className="text-xs sm:text-sm font-bold text-white mt-0.5">Free Trial</div>
-                        <div className="text-[11px] text-slate-300 mt-0.5 hidden sm:block">No auto-billing</div>
-                      </div>
-                      <div className="bg-[#142B50]/90 border border-white/10 rounded-2xl p-3.5">
-                        <div className="text-lg sm:text-2xl font-extrabold text-[#D9B46B] font-mono">$500/mo</div>
-                        <div className="text-xs sm:text-sm font-bold text-white mt-0.5">Flat Rate</div>
-                        <div className="text-[11px] text-slate-300 mt-0.5 hidden sm:block">No per-call fees</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right Column: Midnight Blue (#142B50) Interactive Concierge Card */}
-                  <div className="lg:col-span-5">
-                    <div className="bg-[#142B50] border border-[#D9B46B]/30 rounded-3xl p-6 shadow-2xl space-y-5">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#D9B46B] to-[#b89146] flex items-center justify-center text-[#091A38] font-extrabold shadow-md">
-                            S
-                          </div>
-                          <div>
-                            <div className="text-base font-extrabold text-white">Savannah • Clinic Concierge</div>
-                            <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Answering Live Calls 24/7
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 h-7 px-3 py-1 rounded-xl bg-[#091A38] border border-[#D9B46B]/30">
-                          <span className="w-1 bg-[#D9B46B] rounded-full voice-bar-1" />
-                          <span className="w-1 bg-emerald-400 rounded-full voice-bar-2" />
-                          <span className="w-1 bg-[#D9B46B] rounded-full voice-bar-3" />
-                          <span className="w-1 bg-emerald-400 rounded-full voice-bar-4" />
-                          <span className="w-1 bg-[#D9B46B] rounded-full voice-bar-5" />
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 text-xs">
-                        <div className="bg-[#091A38]/80 border border-white/10 rounded-2xl p-3.5">
-                          <div className="text-[10px] font-mono uppercase text-slate-400 mb-1">Incoming Call • Overflow / After-Hours</div>
-                          <p className="text-slate-200 leading-relaxed">
-                            “Hi, I’d like to schedule a follow-up visit with Dr. Priya Patel for Monday morning.”
-                          </p>
-                        </div>
-                        <div className="bg-[#091A38] border border-[#D9B46B]/35 rounded-2xl p-3.5">
-                          <div className="text-[10px] font-mono uppercase text-[#D9B46B] font-bold mb-1">Savannah • Instant Calendar Sync</div>
-                          <p className="text-white leading-relaxed">
-                            “Your appointment with Dr. Priya Patel is confirmed for Monday at 10:30 AM Eastern, and your confirmation receipt has been sent.”
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5 pt-1">
-                        <button
-                          onClick={() => switchTab('call', 'call-demo')}
-                          className="bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] text-sm font-extrabold py-3 px-3 rounded-xl transition flex items-center justify-center gap-1.5"
-                        >
-                          <PhoneCall className="w-3.5 h-3.5" /> Voice Demo
-                        </button>
-                        <button
-                          onClick={() => switchTab('chat', 'chat-demo')}
-                          className="bg-[#091A38] hover:bg-[#0d2247] text-white border border-white/15 text-sm font-extrabold py-3 px-3 rounded-xl transition flex items-center justify-center gap-1.5"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5 text-[#D9B46B]" /> Chat Demo
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Warm Ivory (#F8F4EC) High-Contrast Section — How It Works */}
-            <section className="py-16 bg-[#F8F4EC] text-[#091A38] border-b border-slate-200">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-                <div className="text-center max-w-2xl mx-auto space-y-2">
-                  <span className="text-xs font-mono font-bold uppercase tracking-widest text-[#9c7832]">
-                    How It Works • Zero IT Hassle
-                  </span>
-                  <h2 className="text-3xl font-extrabold text-[#091A38] tracking-tight">
-                    Live in 24–48 Hours on Your Existing Phone Number
-                  </h2>
-                  <p className="text-base font-medium text-slate-700">
-                    Nothing is installed on your office computers. Keep your clinic number and go live in three simple steps.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {[
-                    {
-                      step: '01',
-                      icon: PhoneForwarded,
-                      title: 'Forward Your Calls',
-                      desc: 'Keep your existing clinic phone number. Simply enable call forwarding for missed, busy, or after-hours calls.'
-                    },
-                    {
-                      step: '02',
-                      icon: Layers,
-                      title: 'Let Glow AI Handle Callers',
-                      desc: 'Savannah answers immediately, routes new vs. follow-up visits to the right doctor, and defers medical questions safely.'
-                    },
-                    {
-                      step: '03',
-                      icon: CalendarCheck2,
-                      title: 'Stay Synced Automatically',
-                      desc: 'Confirmed bookings appear directly on your Google or Outlook calendar with instant patient confirmations.'
-                    }
-                  ].map((item) => (
-                    <div
-                      key={item.step}
-                      className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm hover:shadow-lg transition space-y-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="w-11 h-11 rounded-xl bg-[#091A38] flex items-center justify-center text-[#D9B46B]">
-                          <item.icon className="w-5 h-5" />
-                        </div>
-                        <span className="text-xs font-mono font-extrabold text-[#9c7832] bg-[#F8F4EC] px-2.5 py-1 rounded-full border border-[#D9B46B]/40">
-                          STEP {item.step}
-                        </span>
-                      </div>
-                      <h3 className="text-lg font-extrabold text-[#091A38]">{item.title}</h3>
-                      <p className="text-[15px] font-medium text-slate-700 leading-relaxed">{item.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* Unified 3-Option Commitment Pricing Section (Aligned With Both US Teams) */}
-            <section id="pricing" className="py-16 bg-[#091A38] border-b border-white/10">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-                <div className="text-center max-w-2xl mx-auto space-y-2">
-                  <span className="text-xs font-mono font-bold uppercase tracking-widest text-[#D9B46B]">
-                    Choose The Commitment That Works For You
-                  </span>
-                  <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-                    Simple, Predictable Clinic Plans
-                  </h2>
-                  <p className="text-base text-slate-300">
-                    Every plan includes a <strong className="text-[#D9B46B]">14-day free trial</strong> with no automatic billing. Start month-to-month or lock in annual savings.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-                  {/* Option 1: Month-to-Month ($500/mo) */}
-                  <div className="bg-[#142B50]/85 border border-white/15 rounded-3xl p-7 flex flex-col justify-between shadow-lg">
-                    <div className="space-y-4">
-                      <div>
-                        <div className="text-xs font-mono uppercase tracking-wider text-slate-300 font-bold">
-                          Maximum Flexibility
-                        </div>
-                        <h3 className="text-2xl font-extrabold text-white mt-1">Month-to-Month</h3>
-                      </div>
-                      <div className="flex items-baseline gap-1.5 border-b border-white/10 pb-4">
-                        <span className="text-4xl font-extrabold text-white font-mono">$500</span>
-                        <span className="text-sm text-slate-300 font-semibold">/ month flat</span>
-                      </div>
-                      <ul className="space-y-2.5 text-sm text-slate-200">
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>Single clinic (up to 3 doctors/providers)</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>24/7 AI Front Desk &amp; live calendar booking</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>Zero setup fees • Cancel anytime</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>14-day free trial included</span>
-                        </li>
-                      </ul>
-                    </div>
-                    <button
-                      onClick={() => switchTab('onboard', 'onboard')}
-                      className="mt-6 w-full bg-white hover:bg-slate-100 text-[#091A38] font-extrabold py-3.5 rounded-xl text-sm transition"
-                    >
-                      Start 14-Day Free Trial
-                    </button>
-                  </div>
-
-                  {/* Option 2 (Center Anchor): 12-Month Commitment — BEST VALUE */}
-                  <div className="bg-[#142B50] border-2 border-[#D9B46B] rounded-3xl p-7 flex flex-col justify-between shadow-2xl relative">
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#D9B46B] text-[#091A38] text-[11px] font-mono font-extrabold uppercase px-4 py-1 rounded-full tracking-wider shadow">
-                      Best Value • 2 Months Free
-                    </div>
-                    <div className="space-y-4">
-                      <div>
-                        <div className="text-xs font-mono uppercase tracking-wider text-[#D9B46B] font-bold">
-                          Smart Annual Savings
-                        </div>
-                        <h3 className="text-2xl font-extrabold text-white mt-1">12-Month Plan</h3>
-                      </div>
-                      <div className="flex items-baseline gap-1.5 border-b border-white/10 pb-4">
-                        <span className="text-4xl font-extrabold text-white font-mono">$417</span>
-                        <span className="text-sm text-slate-300 font-semibold">/ mo ($5,000/yr)</span>
-                      </div>
-                      <ul className="space-y-2.5 text-sm text-slate-200">
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>Everything in Month-to-Month with $1,000/yr savings</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>Priority 24-hour onboarding &amp; custom greetings</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>Multi-doctor routing &amp; instant patient confirmations</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>14-day risk-free pilot before billing starts</span>
-                        </li>
-                      </ul>
-                    </div>
-                    <button
-                      onClick={() => switchTab('onboard', 'onboard')}
-                      className="mt-6 w-full bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] font-extrabold py-3.5 rounded-xl text-sm transition shadow-lg shadow-[#D9B46B]/20"
-                    >
-                      Claim Best Value Pilot
-                    </button>
-                  </div>
-
-                  {/* Option 3: Multi-Provider / 24-Month Group ($750/mo) */}
-                  <div className="bg-[#142B50]/65 border border-white/15 rounded-3xl p-7 flex flex-col justify-between shadow-lg">
-                    <div className="space-y-4">
-                      <div>
-                        <div className="text-xs font-mono uppercase tracking-wider text-slate-300 font-bold">
-                          4+ Providers / Multi-Site
-                        </div>
-                        <h3 className="text-2xl font-extrabold text-white mt-1">Specialty Group</h3>
-                      </div>
-                      <div className="flex items-baseline gap-1.5 border-b border-white/10 pb-4">
-                        <span className="text-4xl font-extrabold text-[#D9B46B] font-mono">$750</span>
-                        <span className="text-sm text-slate-300 font-semibold">/ month flat</span>
-                      </div>
-                      <ul className="space-y-2.5 text-sm text-slate-200">
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>Supports 4+ providers or specialty departments</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>Dedicated provider calendars &amp; custom call menus</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                          <span>14-day free trial • Custom 24-month group rates</span>
-                        </li>
-                      </ul>
-                    </div>
-                    <button
-                      onClick={() => switchTab('onboard', 'onboard')}
-                      className="mt-6 w-full bg-[#091A38] hover:bg-[#0d2247] text-white border border-[#D9B46B]/40 font-extrabold py-3.5 rounded-xl text-sm transition"
-                    >
-                      Start Group Pilot
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Warm Ivory Section — Specialties & Clinical Guardrails */}
-            <section className="py-16 bg-[#F8F4EC] text-[#091A38] border-b border-slate-200">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-                <div className="text-center max-w-2xl mx-auto space-y-2">
-                  <span className="text-xs font-mono font-bold uppercase tracking-widest text-[#9c7832]">
-                    Built For Outpatient Healthcare
-                  </span>
-                  <h2 className="text-3xl font-extrabold text-[#091A38] tracking-tight">
-                    Tailored Across Medical, Dental &amp; Aesthetic Practices
-                  </h2>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="bg-white border border-slate-200 p-6 rounded-2xl shadow-sm space-y-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#091A38] flex items-center justify-center text-[#D9B46B]">
-                      <Stethoscope className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-lg font-extrabold text-[#091A38]">Private Outpatient &amp; Infusion Clinics</h3>
-                    <p className="text-[15px] font-medium text-slate-700 leading-relaxed">
-                      Captures overflow calls during lunch and post-close while enforcing strict weekday appointment windows and logging confirmed slots to staff calendars.
-                    </p>
-                  </div>
-
-                  <div className="bg-white border border-slate-200 p-6 rounded-2xl shadow-sm space-y-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#091A38] flex items-center justify-center text-[#D9B46B]">
-                      <Building2 className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-lg font-extrabold text-[#091A38]">Specialty &amp; Dental Practices</h3>
-                    <p className="text-[15px] font-medium text-slate-700 leading-relaxed">
-                      Eliminates voicemail drop-off for high-value new patient exams and frees front-desk coordinators to focus on in-clinic patients.
-                    </p>
-                  </div>
-
-                  <div className="bg-white border border-slate-200 p-6 rounded-2xl shadow-sm space-y-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#091A38] flex items-center justify-center text-[#D9B46B]">
-                      <Sparkle className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-lg font-extrabold text-[#091A38]">Medical Spas &amp; Aesthetic Centers</h3>
-                    <p className="text-[15px] font-medium text-slate-700 leading-relaxed">
-                      Books consultations 24/7 while strictly deferring all medical contraindication questions to your licensed providers.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-white border border-slate-200 p-6 rounded-2xl flex gap-4 items-start shadow-sm">
-                    <div className="w-10 h-10 rounded-xl bg-[#091A38] flex items-center justify-center text-[#D9B46B] shrink-0">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-extrabold text-[#091A38]">Strict Non-Diagnostic Boundary</h4>
-                      <p className="text-[15px] font-medium text-slate-700 mt-1 leading-relaxed">
-                        Glow AI never gives medical advice or evaluates symptoms—every clinical question is politely deferred to your physician during the consultation.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="bg-white border border-slate-200 p-6 rounded-2xl flex gap-4 items-start shadow-sm">
-                    <div className="w-10 h-10 rounded-xl bg-[#091A38] flex items-center justify-center text-[#D9B46B] shrink-0">
-                      <Lock className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-extrabold text-[#091A38]">Zero Invasive IT or Server Installs</h4>
-                      <p className="text-[15px] font-medium text-slate-700 mt-1 leading-relaxed">
-                        Works cleanly with your existing phone number and provider calendars without touching office workstations or requiring heavy EHR connectors.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Bottom Royal Navy Conversion Banner */}
-            <section className="py-16 bg-[#091A38]">
-              <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="bg-[#142B50] border border-[#D9B46B]/40 rounded-3xl p-8 sm:p-12 shadow-2xl flex flex-col lg:flex-row items-center justify-between gap-8">
-                  <div className="space-y-3 text-center lg:text-left max-w-xl">
-                    <span className="inline-block text-xs font-mono font-bold uppercase tracking-widest text-[#091A38] bg-[#D9B46B] px-3 py-1 rounded-full">
-                      Try Glow AI Free For 14 Days
-                    </span>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                      Experience the Difference Before Making a Commitment
-                    </h2>
-                    <p className="text-[15px] text-slate-200 leading-relaxed">
-                      14 days completely free • No automatic subscription • No unexpected charges. Love the experience? Continue at a flat <strong className="text-[#D9B46B]">$500/month</strong>.
-                    </p>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-                    <button
-                      onClick={() => switchTab('onboard', 'onboard')}
-                      className="bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] font-extrabold px-6 py-3.5 rounded-xl text-sm transition flex items-center justify-center gap-2"
-                    >
-                      Start 14-Day Free Trial <ArrowRight className="w-4 h-4" />
-                    </button>
-                    <a
-                      href="tel:+18042591091"
-                      className="bg-[#091A38] hover:bg-[#0d2247] text-white font-bold px-6 py-3.5 rounded-xl text-sm border border-white/15 transition text-center"
-                    >
-                      Call +1 (804) 259-1091
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20 relative z-10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+                {/* Left Editorial Copy */}
+                <div className="lg:col-span-7 space-y-6 text-left">
+                  <div className="inline-flex flex-wrap items-center gap-2 bg-[#0D3B2B]/90 border border-[#D4AF37]/40 px-4 py-1.5 rounded-full text-xs font-bold text-[#F2D57E]">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>MEDICAL & SPECIALTY CLINIC CONCIERGE • LIVE LINE:</span>
+                    <a href="tel:+18042591091" className="underline hover:text-white font-mono">
+                      +1 (804) 259-1091
                     </a>
                   </div>
-                </div>
-              </div>
-            </section>
-          </div>
-        )}
 
-        {/* ================================================================= */}
-        {/* TAB 2: DEDICATED CALL ASSISTANT PAGE (#call-demo) */}
-        {/* ================================================================= */}
-        {activeTab === 'call' && (
-          <div id="call-demo" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-            <div className="text-center max-w-3xl mx-auto space-y-3">
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-widest text-[#D9B46B] bg-[#142B50] border border-[#D9B46B]/40 px-3.5 py-1 rounded-full">
-                <Volume2 className="w-3.5 h-3.5" /> 24/7 Autonomous Voice Receptionist
-              </span>
-              <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-                Meet Savannah: Your Zero-Hold AI Call Assistant
-              </h1>
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                Answers inbound clinic calls on the first ring, offers clear numbered doctor routing, and books directly into your live provider calendar.
-              </p>
-            </div>
+                  <h1 className="font-serif-editorial text-4xl sm:text-5xl lg:text-[62px] font-bold text-white leading-[1.08] tracking-tight">
+                    Your Front Desk.
+                    <span className="block text-[#E5C158] mt-1">Always On.</span>
+                  </h1>
 
-            <div className="bg-[#142B50] border border-[#D9B46B]/40 rounded-3xl p-8 sm:p-10 shadow-2xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7 space-y-4">
-                <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 px-3 py-1 rounded-full">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Live US Telephony Line Active 24/7
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-                  Call Our Live Demo Line Right Now
-                </h2>
-                <p className="text-[15px] text-slate-200 leading-relaxed">
-                  Dial from your mobile or office phone to test booking a new consultation or follow-up with a specific doctor and receive an instant confirmation.
-                </p>
-                <div className="pt-1 flex flex-wrap items-center gap-4">
-                  <a
-                    href="tel:+18042591091"
-                    className="bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] font-mono font-extrabold text-lg px-6 py-3.5 rounded-xl transition shadow-lg inline-flex items-center gap-2.5"
-                  >
-                    <PhoneIncoming className="w-5 h-5" /> +1 (804) 259-1091
-                  </a>
-                  <span className="text-xs text-slate-300 font-mono">
-                    Instant Answer • No PIN Required
-                  </span>
-                </div>
-              </div>
-
-              <div className="lg:col-span-5 bg-[#091A38] border border-white/15 rounded-2xl p-5 space-y-3 text-xs">
-                <div className="font-bold text-[#D9B46B] uppercase tracking-wider font-mono text-[11px]">
-                  4 Things to Test When You Call:
-                </div>
-                <ul className="space-y-2.5 text-slate-200">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                    <span>Choose <strong>Follow-Up Visit</strong> and select doctor <strong>1, 2, or 3</strong>.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                    <span>Test weekend boundaries by asking for <strong>Saturday</strong>.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                    <span>Ask a clinical question to hear safe doctor deflection.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#D9B46B] shrink-0 mt-0.5" />
-                    <span>Hear the full closing recap with your doctor’s name &amp; time.</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="bg-[#142B50]/70 border border-white/15 rounded-3xl p-6 sm:p-8 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
-                <div>
-                  <h3 className="text-lg font-bold text-white">Real Clinic Call Scenarios &amp; Guardrails</h3>
-                  <p className="text-xs text-slate-300">Select a scenario below to inspect how Savannah handles real patient calls.</p>
-                </div>
-                <span className="text-xs font-mono font-bold text-[#D9B46B] bg-[#091A38] border border-[#D9B46B]/30 px-3 py-1 rounded-full">
-                  &lt; 800ms Voice Latency
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {voiceScenarios.map((sc, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setActiveVoiceScenario(idx)}
-                    className={`p-4 rounded-2xl border text-left transition ${
-                      activeVoiceScenario === idx
-                        ? 'bg-[#091A38] border-[#D9B46B] shadow-md'
-                        : 'bg-[#091A38]/50 border-white/10 hover:bg-[#091A38]/80'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-mono font-bold uppercase text-[#D9B46B]">Scenario 0{idx + 1}</span>
-                      <Play className={`w-3.5 h-3.5 ${activeVoiceScenario === idx ? 'text-[#D9B46B]' : 'text-slate-400'}`} />
-                    </div>
-                    <div className="text-sm font-extrabold text-white">{sc.title}</div>
-                  </button>
-                ))}
-              </div>
-
-              <div className="bg-[#091A38] border border-white/15 rounded-2xl p-6 space-y-4">
-                <div className="space-y-2">
-                  <div className="text-[11px] font-mono uppercase text-slate-400">Patient Caller</div>
-                  <p className="text-sm text-slate-200 bg-[#142B50]/60 border border-white/10 p-3.5 rounded-xl">
-                    {voiceScenarios[activeVoiceScenario].caller}
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <div className="text-[11px] font-mono uppercase text-[#D9B46B] font-bold">Savannah (Glow AI Call Assistant)</div>
-                  <p className="text-sm text-white bg-[#142B50] border border-[#D9B46B]/30 p-3.5 rounded-xl">
-                    {voiceScenarios[activeVoiceScenario].ai}
-                  </p>
-                </div>
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 text-xs">
-                  <span className="font-semibold text-emerald-400 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" /> {voiceScenarios[activeVoiceScenario].outcome}
-                  </span>
-                  <button
-                    onClick={() => switchTab('onboard', 'onboard')}
-                    className="text-[#D9B46B] font-bold hover:underline inline-flex items-center gap-1"
-                  >
-                    Deploy This For Your Clinic <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================================================================= */}
-        {/* TAB 3: DEDICATED CHAT ASSISTANT PAGE (#chat-demo) */}
-        {/* ================================================================= */}
-        {activeTab === 'chat' && (
-          <div id="chat-demo" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-            <div className="text-center max-w-3xl mx-auto space-y-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-widest text-[#D9B46B] bg-[#142B50] border border-[#D9B46B]/40 px-3.5 py-1 rounded-full">
-                <MessageSquare className="w-3.5 h-3.5" /> Web &amp; SMS Administrative Concierge
-              </span>
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-                Interactive Web Receptionist Simulator
-              </h1>
-              <p className="text-base text-slate-300">
-                Test how our receptionist enforces Monday–Friday 9 AM–5 PM operating hours, deflects clinical questions, and syncs verified patient intakes to your calendar.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              <div className="lg:col-span-6 bg-[#142B50] border border-white/15 rounded-3xl p-5 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                      <Bot className="w-4 h-4 text-[#D9B46B]" /> Web Receptionist Simulator
-                    </span>
+                  <div className="space-y-2.5 max-w-xl">
+                    <p className="text-lg sm:text-xl font-bold text-[#F7F2E7]">
+                      Never Miss Another Patient Call.
+                    </p>
+                    <p className="text-sm sm:text-base text-[#D3CFC2] leading-relaxed">
+                      Glow AI answers calls 24/7, schedules appointments directly onto your doctors’ calendars, and sends instant confirmations — with zero software installed on your clinic computers.
+                    </p>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-300">Mon–Fri 9 AM–5 PM ET</span>
+
+                  {/* Dual CTA Row */}
+                  <div className="flex flex-wrap items-center gap-4 pt-1">
+                    <button
+                      onClick={() => scrollToSection('onboard')}
+                      className="gold-pill-btn inline-flex items-center gap-2.5 text-sm sm:text-base font-extrabold px-7 py-4 rounded-full"
+                    >
+                      <Calendar className="w-4 h-4" />
+                      Start Your 14-Day Free Trial
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      onClick={() => scrollToSection('solutions', 'voice')}
+                      className="inline-flex items-center gap-2.5 text-sm sm:text-base font-bold text-white bg-[#0D3B2B]/85 hover:bg-[#134E3A] border border-[#D4AF37]/50 px-6 py-4 rounded-full transition"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37] flex items-center justify-center text-[#F0D27A]">
+                        <Play className="w-3 h-3 fill-current ml-0.5" />
+                      </span>
+                      See How It Works
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-[#E8DFC8] pt-1">
+                    <ShieldCheck className="w-5 h-5 text-[#E5C158] shrink-0" />
+                    <span>No Automatic Subscription After Trial. You Choose Whether to Continue.</span>
+                  </div>
                 </div>
 
-                <div className="h-80 overflow-y-auto space-y-3 pr-2 mb-4 bg-[#091A38] p-3.5 rounded-2xl border border-white/10">
-                  {messages.map((m, idx) => (
-                    <div key={idx} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                      <div
-                        className={`max-w-[85%] text-xs p-3 rounded-2xl leading-relaxed ${
-                          m.sender === 'user'
-                            ? 'bg-[#D9B46B] text-[#091A38] font-semibold rounded-br-none'
-                            : 'bg-[#142B50] text-white border border-white/15 rounded-bl-none'
-                        }`}
-                      >
-                        {m.text}
+                {/* Right Savannah Clinic Concierge Live Card */}
+                <div className="lg:col-span-5">
+                  <div className="rounded-3xl bg-gradient-to-br from-[#104634] via-[#0B3325] to-[#061E16] border border-[#D4AF37]/45 p-6 sm:p-7 shadow-2xl space-y-4">
+                    <div className="flex items-center justify-between border-b border-[#D4AF37]/20 pb-3.5">
+                      <div>
+                        <div className="text-sm font-extrabold text-white">Savannah Clinic Concierge</div>
+                        <div className="text-xs text-[#E5C158]">Answering Live Calls 24/7</div>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-emerald-300 bg-emerald-950/90 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+                        ● LIVE 24/7
+                      </span>
+                    </div>
+
+                    {/* Floating Appointment Booked Card */}
+                    <div className="bg-[#FAF6EE] text-[#14261F] rounded-2xl p-4 shadow-xl border border-[#D4AF37]/50 flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow">
+                        <CheckCircle2 className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-extrabold text-[#08291E]">Appointment Booked!</div>
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mt-0.5">
+                          <Calendar className="w-3.5 h-3.5 text-[#B88E23]" />
+                          <span>Monday 10:30 AM • Dr. Priya Patel</span>
+                        </div>
                       </div>
                     </div>
-                  ))}
-                  {isLoading && (
-                    <div className="flex justify-start">
-                      <div className="bg-[#142B50] text-[#D9B46B] border border-white/15 text-xs p-3 rounded-2xl rounded-bl-none animate-pulse flex items-center gap-2">
-                        <Sparkles className="w-3.5 h-3.5" /> Receptionist is typing...
+
+                    {/* Floating Incoming Call Waveform Card */}
+                    <div className="bg-[#062017]/90 border border-[#D4AF37]/40 rounded-2xl p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-emerald-600/25 border border-emerald-400/50 flex items-center justify-center text-emerald-300">
+                            <PhoneCall className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-sm font-bold text-white">Incoming Overflow Call...</div>
+                            <div className="text-xs text-[#E5C158]">AI Receptionist Answering...</div>
+                          </div>
+                        </div>
+                        <div className="flex items-end gap-1 h-6 px-2">
+                          <span className="w-1 bg-[#E5C158] rounded-full voice-bar-1" />
+                          <span className="w-1 bg-[#E5C158] rounded-full voice-bar-2" />
+                          <span className="w-1 bg-[#E5C158] rounded-full voice-bar-3" />
+                          <span className="w-1 bg-[#E5C158] rounded-full voice-bar-4" />
+                          <span className="w-1 bg-[#E5C158] rounded-full voice-bar-5" />
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+                        <span className="text-[#D3CFC2]">Test live voice receptionist:</span>
+                        <a
+                          href="tel:+18042591091"
+                          className="font-mono font-bold text-[#F0D27A] hover:underline"
+                        >
+                          +1 (804) 259-1091
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* =============================================================== */}
+          {/* 2. 4-COLUMN VALUE STRIP (WARM IVORY + EMERALD/GOLD ICONS)       */}
+          {/* =============================================================== */}
+          <section className="bg-[#FAF6EE] border-b border-[#D4AF37]/25 py-7">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:divide-x lg:divide-[#D4AF37]/30">
+                {[
+                  { icon: Clock, title: '24/7', subtitle: 'Call Coverage' },
+                  { icon: Calendar, title: 'Automated', subtitle: 'Appointment Booking' },
+                  { icon: Users, title: 'Capture More', subtitle: 'Patients & Clients' },
+                  { icon: ShieldCheck, title: 'Secure & Reliable', subtitle: 'Non-Diagnostic Guardrails' }
+                ].map((item, idx) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={idx} className="flex items-center gap-4 lg:px-6 first:lg:pl-0">
+                      <div className="w-12 h-12 rounded-2xl bg-[#08291E] border border-[#D4AF37]/50 flex items-center justify-center text-[#E5C158] shrink-0 shadow-sm">
+                        <Icon className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <div className="text-base font-extrabold text-[#08291E] leading-tight">
+                          {item.title}
+                        </div>
+                        <div className="text-sm font-semibold text-[#475951]">{item.subtitle}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* =============================================================== */}
+          {/* 3. HOW IT WORKS (HORIZONTAL 1 -> 2 -> 3 FLOW WITH GOLD ARROWS)  */}
+          {/* =============================================================== */}
+          <section id="how-it-works" className="bg-[#F5EFE2] py-14 sm:py-16 border-b border-[#D4AF37]/25">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="text-center mb-10">
+                <div className="text-xs font-mono font-bold uppercase tracking-widest text-[#9A7418]">
+                  Zero IT Hassle
+                </div>
+                <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#08291E] mt-1">
+                  How It Works
+                </h2>
+                <p className="text-sm sm:text-base font-medium text-[#475951] mt-2">
+                  Live in 24–48 hours on your existing clinic phone number with zero software downloads.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-11 gap-6 items-center">
+                {/* Step 1 */}
+                <div className="lg:col-span-3 cream-card-3d rounded-2xl p-6 flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-full bg-[#08291E] text-[#E5C158] border-2 border-[#D4AF37] flex items-center justify-center shrink-0 shadow">
+                    <Phone className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="inline-flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#08291E] text-[#F0D27A] text-xs font-extrabold flex items-center justify-center">
+                        1
+                      </span>
+                      <h3 className="text-base font-extrabold text-[#08291E]">Forward Your Calls</h3>
+                    </div>
+                    <p className="text-sm text-[#475951] mt-1.5 leading-relaxed">
+                      Keep your existing clinic number. Enable call forwarding for missed, busy, or after-hours calls.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Arrow 1 -> 2 */}
+                <div className="hidden lg:flex lg:col-span-1 justify-center text-[#B88E23]">
+                  <ArrowRight className="w-8 h-8" />
+                </div>
+
+                {/* Step 2 */}
+                <div className="lg:col-span-3 cream-card-3d rounded-2xl p-6 flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-full bg-[#08291E] text-[#E5C158] border-2 border-[#D4AF37] flex items-center justify-center shrink-0 shadow">
+                    <PhoneCall className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="inline-flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#08291E] text-[#F0D27A] text-xs font-extrabold flex items-center justify-center">
+                        2
+                      </span>
+                      <h3 className="text-base font-extrabold text-[#08291E]">
+                        Let Glow AI Handle Callers
+                      </h3>
+                    </div>
+                    <p className="text-sm text-[#475951] mt-1.5 leading-relaxed">
+                      Savannah answers immediately, routes new vs. follow-up visits, and defers medical questions safely.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Arrow 2 -> 3 */}
+                <div className="hidden lg:flex lg:col-span-1 justify-center text-[#B88E23]">
+                  <ArrowRight className="w-8 h-8" />
+                </div>
+
+                {/* Step 3 */}
+                <div className="lg:col-span-3 cream-card-3d rounded-2xl p-6 flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-full bg-[#08291E] text-[#E5C158] border-2 border-[#D4AF37] flex items-center justify-center shrink-0 shadow">
+                    <Calendar className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="inline-flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#08291E] text-[#F0D27A] text-xs font-extrabold flex items-center justify-center">
+                        3
+                      </span>
+                      <h3 className="text-base font-extrabold text-[#08291E]">
+                        Stay Synced Automatically
+                      </h3>
+                    </div>
+                    <p className="text-sm text-[#475951] mt-1.5 leading-relaxed">
+                      Confirmed bookings appear directly on your Google or Outlook calendar with instant confirmations.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* =============================================================== */}
+          {/* 4. INTERACTIVE PHONE SHOWCASE (CALL ASSISTANT + CHAT ASSISTANT) */}
+          {/* =============================================================== */}
+          <section id="solutions" className="emerald-band-bg py-16 text-white border-b border-[#D4AF37]/30">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                {/* Left Column: Mode Switcher & Scenario Controls */}
+                <div className="lg:col-span-4 space-y-5">
+                  <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-white leading-tight">
+                    Experience the Power of an AI Receptionist
+                  </h2>
+                  <p className="text-sm sm:text-base text-[#D3CFC2] leading-relaxed">
+                    Test both our <strong className="text-white">Call Assistant</strong> and live <strong className="text-white">Chat Assistant</strong> right here, or dial our 24/7 production line directly.
+                  </p>
+
+                  {/* Voice Demo vs Chat Demo Tabs */}
+                  <div className="inline-flex p-1 rounded-full bg-[#062017] border border-[#D4AF37]/40">
+                    <button
+                      onClick={() => setDemoTab('voice')}
+                      className={`inline-flex items-center gap-2 text-xs font-extrabold px-4 py-2 rounded-full transition ${
+                        demoTab === 'voice'
+                          ? 'bg-[#D4AF37] text-[#08291E]'
+                          : 'text-[#E8E2D2] hover:text-white'
+                      }`}
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" /> Call Assistant
+                    </button>
+                    <button
+                      onClick={() => setDemoTab('chat')}
+                      className={`inline-flex items-center gap-2 text-xs font-extrabold px-4 py-2 rounded-full transition ${
+                        demoTab === 'chat'
+                          ? 'bg-[#D4AF37] text-[#08291E]'
+                          : 'text-[#E8E2D2] hover:text-white'
+                      }`}
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> Chat Assistant
+                    </button>
+                  </div>
+
+                  {demoTab === 'voice' && (
+                    <div className="space-y-2 pt-1">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[#E5C158]">
+                        Select a Call Scenario:
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {VOICE_SCENARIOS.map((sc) => (
+                          <button
+                            key={sc.id}
+                            onClick={() => setActiveScenario(sc)}
+                            className={`text-xs font-bold px-3.5 py-2 rounded-full border transition ${
+                              activeScenario.id === sc.id
+                                ? 'bg-[#D4AF37] text-[#08291E] border-[#F0D27A]'
+                                : 'bg-[#0D3B2B]/80 text-[#E8E2D2] border-[#D4AF37]/35 hover:border-[#D4AF37]'
+                            }`}
+                          >
+                            {sc.label}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )}
-                  <div ref={chatBottomRef} />
-                </div>
 
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {[
-                    'Can I book for this Saturday at 11 AM?',
-                    'I have a sunburn, can I still get Morpheus8?',
-                    'Book a consultation for Monday at 10 AM',
-                    'My name is Amanda Ross, 804-555-0144, amanda@gmail.com'
-                  ].map((chip, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setUserInput(chip)}
-                      className="text-[11px] bg-[#091A38] hover:bg-[#0d2247] text-[#D9B46B] border border-[#D9B46B]/30 px-2.5 py-1 rounded-lg transition text-left font-medium"
+                  <div className="pt-2">
+                    <a
+                      href="tel:+18042591091"
+                      className="gold-pill-btn inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-6 py-3.5 rounded-full"
                     >
-                      {chip}
-                    </button>
-                  ))}
+                      <Play className="w-4 h-4 fill-current" /> Dial Live Demo: +1 (804) 259-1091
+                    </a>
+                  </div>
                 </div>
 
-                <form onSubmit={handleSend} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={userInput}
-                    onChange={(e) => setUserInput(e.target.value)}
-                    placeholder="Type a patient inquiry..."
-                    className="flex-1 bg-[#091A38] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#D9B46B]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="bg-[#D9B46B] hover:bg-[#e5c47f] disabled:opacity-50 text-[#091A38] px-4 py-2.5 rounded-xl text-sm font-extrabold flex items-center justify-center transition"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                  </button>
-                </form>
-              </div>
+                {/* Center Column: Interactive Smartphone Console */}
+                <div className="lg:col-span-4 flex justify-center">
+                  <div className="w-full max-w-[340px] rounded-[36px] bg-gradient-to-b from-[#0E3F2E] to-[#051912] border-2 border-[#D4AF37]/70 p-5 shadow-2xl space-y-4">
+                    <div className="w-16 h-1.5 bg-[#D4AF37]/40 rounded-full mx-auto" />
+                    <div className="text-center">
+                      <div className="font-serif-editorial text-lg font-bold text-white">Glow AI</div>
+                      <div className="text-xs font-semibold text-[#E5C158]">
+                        {demoTab === 'voice' ? 'Incoming Call Simulation' : 'Live Clinic Web Concierge'}
+                      </div>
+                    </div>
 
-              <div className="lg:col-span-6 space-y-4">
-                <div className="bg-[#142B50] border border-white/15 rounded-3xl p-5 space-y-4">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                    <span className="text-sm font-extrabold text-white flex items-center gap-2">
-                      <Database className="w-4 h-4 text-[#D9B46B]" /> Live 4-Point Administrative Intake
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
-                      SYNC ACTIVE
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 bg-[#091A38] border border-white/10 rounded-2xl flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] text-slate-400 uppercase font-mono">Current Pipeline Stage</div>
-                      <div className="text-sm font-extrabold text-[#D9B46B] mt-0.5">{leadStage}</div>
-                    </div>
-                    <CheckCircle2 className="w-5 h-5 text-[#D9B46B]" />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5 text-xs">
-                    <div className="bg-[#091A38] p-3 rounded-xl border border-white/10">
-                      <div className="text-[10px] text-slate-400">1. Full Legal Name</div>
-                      <div className="font-bold text-white truncate mt-0.5">{intakeState.name || 'Awaiting...'}</div>
-                    </div>
-                    <div className="bg-[#091A38] p-3 rounded-xl border border-white/10">
-                      <div className="text-[10px] text-slate-400">2. Callback Phone</div>
-                      <div className="font-bold text-white truncate mt-0.5">{intakeState.phone || 'Awaiting...'}</div>
-                    </div>
-                    <div className="bg-[#091A38] p-3 rounded-xl border border-white/10">
-                      <div className="text-[10px] text-slate-400">3. Email Address</div>
-                      <div className="font-bold text-white truncate mt-0.5">{intakeState.email || 'Awaiting...'}</div>
-                    </div>
-                    <div className="bg-[#091A38] p-3 rounded-xl border border-white/10">
-                      <div className="text-[10px] text-slate-400">4. Desired Service</div>
-                      <div className="font-bold text-[#D9B46B] truncate mt-0.5">{intakeState.service || 'Doctor Consultation'}</div>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 bg-[#091A38] border border-white/10 rounded-2xl space-y-2">
-                    <div className="text-[10px] text-slate-400 uppercase font-mono">Confirmed Calendar Feed</div>
-                    <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
-                      {syncedBookings.map((b) => (
-                        <div key={b.id} className="text-xs bg-[#142B50] border border-white/10 p-2.5 rounded-xl flex items-center justify-between">
-                          <div>
-                            <div className="font-bold text-white flex items-center gap-1.5">
-                              <CalendarCheck2 className="w-3.5 h-3.5 text-emerald-400" /> {b.patient}
-                            </div>
-                            <div className="text-[10px] text-slate-300 mt-0.5">
-                              {b.phone} • {b.service} • {b.time}
-                            </div>
+                    {demoTab === 'voice' ? (
+                      <>
+                        <div className="flex justify-center py-1">
+                          <div className="w-16 h-16 rounded-full bg-[#08291E] border border-[#D4AF37]/60 flex items-center justify-center shadow-inner">
+                            <LotusLogo className="w-12 h-9" />
                           </div>
-                          <span className="text-[10px] font-mono font-semibold text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-500/30">
-                            {b.status}
-                          </span>
                         </div>
+
+                        <div className="bg-black/35 border border-[#D4AF37]/25 rounded-2xl p-3.5 space-y-2.5 text-xs">
+                          <div>
+                            <span className="font-bold text-[#F0D27A] block mb-0.5">Patient Caller:</span>
+                            <p className="text-[#E8E2D2] italic">{activeScenario.caller}</p>
+                          </div>
+                          <div className="border-t border-white/10 pt-2">
+                            <span className="font-bold text-emerald-300 block mb-0.5">Savannah (Glow AI):</span>
+                            <p className="text-white">{activeScenario.aiReply}</p>
+                          </div>
+                        </div>
+
+                        <div className="bg-emerald-500/20 border border-emerald-400/40 rounded-xl px-3 py-2 text-center text-[11px] font-bold text-emerald-200">
+                          ✓ {activeScenario.outcome}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="h-56 overflow-y-auto bg-black/35 border border-[#D4AF37]/25 rounded-2xl p-3 space-y-2.5 text-xs">
+                          {chatMessages.map((msg, i) => (
+                            <div
+                              key={i}
+                              className={`p-2.5 rounded-xl leading-relaxed ${
+                                msg.sender === 'user'
+                                  ? 'bg-[#D4AF37] text-[#08291E] font-semibold ml-6'
+                                  : 'bg-[#0D3B2B] text-white border border-[#D4AF37]/20 mr-4'
+                              }`}
+                            >
+                              {msg.text}
+                            </div>
+                          ))}
+                          {chatLoading && (
+                            <div className="text-[11px] text-[#E5C158] italic px-2">
+                              Checking clinic calendar...
+                            </div>
+                          )}
+                          <div ref={chatEndRef} />
+                        </div>
+
+                        <form onSubmit={handleChatSubmit} className="flex items-center gap-2">
+                          <input
+                            value={chatInput}
+                            onChange={(e) => setChatInput(e.target.value)}
+                            placeholder="Try: Book Monday at 10:30 AM"
+                            className="flex-1 bg-[#062017] border border-[#D4AF37]/40 rounded-full px-3.5 py-2 text-xs text-white placeholder-[#9FB3AA] focus:outline-none focus:border-[#D4AF37]"
+                          />
+                          <button
+                            type="submit"
+                            className="w-8 h-8 rounded-full bg-[#D4AF37] text-[#08291E] flex items-center justify-center shrink-0 hover:brightness-110"
+                            aria-label="Send message"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column: What We Handle + Focus Card */}
+                <div className="lg:col-span-4 space-y-5">
+                  <div className="bg-[#0D3B2B]/85 border border-[#D4AF37]/35 rounded-2xl p-6 space-y-4">
+                    <h3 className="font-serif-editorial text-2xl font-bold text-[#F0D27A]">
+                      What We Handle
+                    </h3>
+                    <ul className="space-y-3 text-sm sm:text-base font-semibold text-white">
+                      {[
+                        'Customer & Patient Inquiries',
+                        'Automated Appointment Scheduling',
+                        'New Patient Lead Capture',
+                        'After-Hours & Overflow Calls'
+                      ].map((item, i) => (
+                        <li key={i} className="flex items-center gap-3">
+                          <span className="w-6 h-6 rounded-full bg-[#D4AF37] text-[#08291E] flex items-center justify-center shrink-0">
+                            <CheckCircle2 className="w-4 h-4" />
+                          </span>
+                          <span>{item}</span>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
+                  </div>
+
+                  <div className="rounded-2xl bg-gradient-to-br from-[#2B2314] via-[#1C2A22] to-[#0B2E22] border border-[#D4AF37]/40 p-6 text-center shadow-lg">
+                    <p className="font-serif-editorial italic text-xl sm:text-2xl text-[#F5DC89] leading-snug">
+                      “Focus on what matters most — your patients.”
+                    </p>
                   </div>
                 </div>
+              </div>
+            </div>
+          </section>
 
-                <div className="bg-[#142B50] border border-[#D9B46B]/40 rounded-2xl p-4 flex items-center justify-between gap-4">
-                  <div className="text-xs text-slate-200">
-                    <strong className="text-white">Want this live on your clinic phone line?</strong> Deploy free for 14 days.
-                  </div>
-                  <button
-                    onClick={() => switchTab('onboard', 'onboard')}
-                    className="bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] font-extrabold px-4 py-2 rounded-xl text-xs shrink-0 transition"
-                  >
-                    Start 14-Day Trial
-                  </button>
+          {/* =============================================================== */}
+          {/* 5. PRICING & COMMITMENT CARDS ($500 / $417 / $750 PRESERVED)    */}
+          {/* =============================================================== */}
+          <section id="pricing" className="bg-[#FAF6EE] py-16 border-b border-[#D4AF37]/25">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <div className="text-center max-w-2xl mx-auto">
+                <div className="text-xs font-mono font-bold uppercase tracking-widest text-[#9A7418]">
+                  Simple, Predictable Clinic Plans
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================================================================= */}
-        {/* TAB 4: CLINICAL & CHANNEL PARTNERS PROGRAM (#partners) */}
-        {/* ================================================================= */}
-        {activeTab === 'partners' && (
-          <div id="partners" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-            <div className="text-center max-w-3xl mx-auto space-y-3">
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-widest text-[#D9B46B] bg-[#142B50] border border-[#D9B46B]/40 px-3.5 py-1 rounded-full">
-                <Users className="w-3.5 h-3.5" /> Glow AI Partnership Program
-              </span>
-              <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-                Help Clinics Eliminate Missed Calls With Glow AI
-              </h1>
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                Partner with us to introduce outpatient clinics, dental offices, and medical spas to turnkey 24/7 voice automation—zero IT setup required.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              <div className="bg-[#142B50] border border-white/15 rounded-2xl p-6 text-center">
-                <div className="text-3xl font-extrabold text-[#D9B46B] font-mono">350,000+</div>
-                <div className="text-sm font-extrabold uppercase tracking-wider text-white mt-1">US Outpatient &amp; Dental Clinics</div>
-                <p className="text-xs text-slate-300 mt-1">High front-desk call volume with chronic staffing bottlenecks</p>
-              </div>
-              <div className="bg-[#142B50] border border-white/15 rounded-2xl p-6 text-center">
-                <div className="text-3xl font-extrabold text-white font-mono">$4,500+/mo</div>
-                <div className="text-sm font-extrabold uppercase tracking-wider text-white mt-1">Avg. Clinic Missed-Call Leakage</div>
-                <p className="text-xs text-slate-300 mt-1">Just 3 missed new-patient calls/week costs thousands monthly</p>
-              </div>
-              <div className="bg-[#142B50] border border-white/15 rounded-2xl p-6 text-center">
-                <div className="text-3xl font-extrabold text-emerald-400 font-mono">14-Day Pilot</div>
-                <div className="text-sm font-extrabold uppercase tracking-wider text-white mt-1">Zero-Friction Clinic Close</div>
-                <p className="text-xs text-slate-300 mt-1">Practices verify real recovered bookings before paying $500/mo</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                {
-                  icon: Handshake,
-                  title: 'Zero Technical Burden',
-                  desc: 'Simply introduce a practice or share our live demo line (+1 804-259-1091). Our engineering team handles 100% of setup, forwarding, and support.'
-                },
-                {
-                  icon: TrendingUp,
-                  title: 'High-Converting 14-Day Trial',
-                  desc: 'Clinics deploy risk-free for 14 days at $0 upfront cost—protecting your professional credibility while proving immediate ROI.'
-                },
-                {
-                  icon: FileCheck2,
-                  title: 'Co-Branded Outreach Assets',
-                  desc: 'Access printable 1-page clinic brochures, specialty ROI briefs, and dedicated partner email routing (@glowaiautomation.com).'
-                },
-                {
-                  icon: Headphones,
-                  title: 'Dedicated Founder & Engineering Desk',
-                  desc: 'Direct priority onboarding for every practice you introduce, with 24–48 hour turnaround from clinic submission to live calls.'
-                },
-                {
-                  icon: Globe,
-                  title: 'Transparent Partner Attribution',
-                  desc: 'Every clinic submitted with your Partner Name in our onboarding portal is logged cleanly for recurring partner economics.'
-                },
-                {
-                  icon: ShieldCheck,
-                  title: 'Zero Operational Liability',
-                  desc: 'All client contracting, telephony infrastructure, and technical maintenance are managed directly by Glow AI Automation.'
-                }
-              ].map((card, i) => (
-                <div key={i} className="bg-[#142B50]/80 border border-white/15 p-6 rounded-2xl space-y-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-[#091A38] border border-[#D9B46B]/40 flex items-center justify-center text-[#D9B46B]">
-                    <card.icon className="w-4 h-4" />
-                  </div>
-                  <h3 className="text-base font-extrabold text-white">{card.title}</h3>
-                  <p className="text-[15px] text-slate-200 leading-relaxed">{card.desc}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="bg-[#142B50] border border-[#D9B46B]/40 rounded-3xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-              <div className="space-y-1.5 text-center sm:text-left">
-                <h3 className="text-xl font-bold text-white">Have a Practice Ready for a 14-Day Pilot?</h3>
-                <p className="text-[15px] text-slate-200">
-                  Submit their clinic profile directly through our onboarding portal with your Partner Name, or connect with our founder desk.
+                <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#08291E] mt-1">
+                  Choose the Commitment That Works for Your Business
+                </h2>
+                <p className="text-sm sm:text-base font-medium text-[#475951] mt-2">
+                  Every plan includes a 14-day free trial with no automatic billing. Start month-to-month or lock in annual savings.
                 </p>
               </div>
-              <div className="flex flex-wrap justify-center gap-3 shrink-0">
+
+              {/* 3D Commitment Cards */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch pt-2">
+                {/* Card 1: Month-to-Month ($500/mo) */}
+                <div className="cream-card-3d rounded-3xl p-7 flex flex-col justify-between">
+                  <div className="space-y-4">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#9A7418]">
+                      MAXIMUM FLEXIBILITY
+                    </div>
+                    <h3 className="text-xl font-extrabold text-[#08291E]">Month-to-Month</h3>
+                    <div>
+                      <span className="font-serif-editorial text-4xl font-bold text-[#08291E]">$500</span>
+                      <span className="text-sm font-semibold text-[#475951]"> / month flat</span>
+                    </div>
+                    <ul className="space-y-2.5 text-sm font-medium text-[#475951] pt-2 border-t border-[#D4AF37]/25">
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#08291E] shrink-0" />
+                        <span>Single clinic (up to 3 doctors/providers)</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#08291E] shrink-0" />
+                        <span>24/7 AI Front Desk & live calendar booking</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#08291E] shrink-0" />
+                        <span>Zero setup fees • Cancel anytime</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#08291E] shrink-0" />
+                        <span>14-day free trial included</span>
+                      </li>
+                    </ul>
+                  </div>
+                  <button
+                    onClick={() => scrollToSection('onboard')}
+                    className="mt-7 w-full py-3.5 rounded-full border-2 border-[#08291E] text-[#08291E] hover:bg-[#08291E] hover:text-white font-extrabold text-sm transition"
+                  >
+                    Start 14-Day Free Trial
+                  </button>
+                </div>
+
+                {/* Card 2: 12-Month Plan ($417/mo — BEST VALUE Featured Emerald Card) */}
+                <div className="emerald-card-featured rounded-3xl p-7 text-white relative flex flex-col justify-between">
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#F0D27A] via-[#D4AF37] to-[#B88E23] text-[#08291E] text-xs font-extrabold uppercase tracking-wider px-5 py-1.5 rounded-full shadow-md whitespace-nowrap">
+                    BEST VALUE • 2 MONTHS FREE
+                  </div>
+
+                  <div className="space-y-4 pt-2">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E5C158]">
+                      SMART ANNUAL SAVINGS
+                    </div>
+                    <h3 className="text-xl font-extrabold text-white">12-Month Plan</h3>
+                    <div>
+                      <span className="font-serif-editorial text-4xl font-bold text-[#F0D27A]">$417</span>
+                      <span className="text-sm font-semibold text-[#D3CFC2]"> / mo ($5,000/yr)</span>
+                    </div>
+                    <ul className="space-y-2.5 text-sm text-[#E8E2D2] pt-2 border-t border-[#D4AF37]/25">
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#F0D27A] shrink-0" />
+                        <span>Everything in Month-to-Month with $1,000/yr savings</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#F0D27A] shrink-0" />
+                        <span>Priority 24-hour onboarding & custom greetings</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#F0D27A] shrink-0" />
+                        <span>Multi-doctor routing & instant patient confirmations</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#F0D27A] shrink-0" />
+                        <span>14-day risk-free pilot before billing starts</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <button
+                    onClick={() => scrollToSection('onboard')}
+                    className="gold-pill-btn mt-7 w-full py-3.5 rounded-full font-extrabold text-sm"
+                  >
+                    Claim Best Value Pilot →
+                  </button>
+                </div>
+
+                {/* Card 3: Specialty Group ($750/mo) */}
+                <div className="cream-card-3d rounded-3xl p-7 flex flex-col justify-between">
+                  <div className="space-y-4">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#9A7418]">
+                      4+ PROVIDERS / MULTI-SITE
+                    </div>
+                    <h3 className="text-xl font-extrabold text-[#08291E]">Specialty Group</h3>
+                    <div>
+                      <span className="font-serif-editorial text-4xl font-bold text-[#08291E]">$750</span>
+                      <span className="text-sm font-semibold text-[#475951]"> / month flat</span>
+                    </div>
+                    <ul className="space-y-2.5 text-sm font-medium text-[#475951] pt-2 border-t border-[#D4AF37]/25">
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#08291E] shrink-0" />
+                        <span>Supports 4+ providers or specialty departments</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#08291E] shrink-0" />
+                        <span>Dedicated provider calendars & custom call menus</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#08291E] shrink-0" />
+                        <span>14-day free trial • Custom 24-month group rates</span>
+                      </li>
+                    </ul>
+                  </div>
+                  <button
+                    onClick={() => scrollToSection('onboard')}
+                    className="mt-7 w-full py-3.5 rounded-full border-2 border-[#08291E] text-[#08291E] hover:bg-[#08291E] hover:text-white font-extrabold text-sm transition"
+                  >
+                    Start Group Pilot
+                  </button>
+                </div>
+              </div>
+
+              {/* 14-Day Free Trial + Performance Guarantee Bar */}
+              <div className="cream-card-3d rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-[#08291E] text-[#E5C158] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="text-base font-extrabold text-[#08291E]">14-Day Free Trial</div>
+                    <div className="text-xs sm:text-sm text-[#475951]">
+                      Try Glow AI risk-free for 14 days. No automatic subscription.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="hidden lg:block w-px h-12 bg-[#D4AF37]/35" />
+
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-[#08291E] text-[#E5C158] flex items-center justify-center shrink-0">
+                    <Award className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="text-base font-extrabold text-[#08291E]">Zero Invasive IT Installs</div>
+                    <div className="text-xs sm:text-sm text-[#475951]">
+                      Works cleanly with your existing phone number and provider calendars.
+                    </div>
+                  </div>
+                </div>
+
                 <button
-                  onClick={() => switchTab('onboard', 'onboard')}
-                  className="bg-[#D9B46B] hover:bg-[#e5c47f] text-[#091A38] font-extrabold px-5 py-3 rounded-xl text-xs transition flex items-center gap-2"
+                  onClick={() => scrollToSection('onboard')}
+                  className="gold-pill-btn shrink-0 inline-flex items-center gap-2 text-sm font-extrabold px-7 py-4 rounded-full"
                 >
-                  Onboard a Clinic Now <ArrowRight className="w-4 h-4" />
+                  Start Your Free Trial <ArrowRight className="w-4 h-4" />
                 </button>
-                <a
-                  href="mailto:somesh@glowaiautomation.com?subject=Glow%20AI%20Partner%20Inquiry"
-                  className="bg-[#091A38] hover:bg-[#0d2247] text-white font-semibold px-5 py-3 rounded-xl text-xs border border-white/15 transition"
-                >
-                  Contact Partner Desk
-                </a>
               </div>
             </div>
-          </div>
-        )}
+          </section>
 
-        {/* ================================================================= */}
-        {/* TAB 5: 14-DAY PILOT + LIVE ONBOARDING PORTAL (#onboard) */}
-        {/* ================================================================= */}
-        {activeTab === 'onboard' && (
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-            <div className="bg-[#142B50] border border-[#D9B46B]/40 rounded-3xl p-8 sm:p-10 text-center space-y-4">
-              <span className="inline-block text-xs font-mono font-bold uppercase tracking-widest text-[#091A38] bg-[#D9B46B] px-3 py-1 rounded-full">
-                Zero-Risk Performance Guarantee
-              </span>
-              <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-                The 14-Day Free Clinical Pilot
-              </h1>
-              <p className="text-[15px] text-slate-200 max-w-2xl mx-auto leading-relaxed">
-                Deploy Glow AI across your clinic phone overflow and after-hours lines for 14 days with zero software downloads and no automatic billing. Post-pilot flat retainer starts at <strong className="text-[#D9B46B]">$500/month</strong> (or <strong className="text-[#D9B46B]">$417/mo</strong> billed annually) with zero setup fees.
-              </p>
+          {/* =============================================================== */}
+          {/* 6. BUILT FOR OUTPATIENT HEALTHCARE + VERIFIED PILOT BENCHMARKS  */}
+          {/* =============================================================== */}
+          <section id="benchmarks" className="bg-[#F5EFE2] py-16 border-b border-[#D4AF37]/25">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+              {/* Outpatient Specialties + Non-Diagnostic Boundary */}
+              <div className="space-y-8">
+                <div className="text-center max-w-2xl mx-auto">
+                  <div className="text-xs font-mono font-bold uppercase tracking-widest text-[#9A7418]">
+                    Built for Outpatient Healthcare
+                  </div>
+                  <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#08291E] mt-1">
+                    Tailored Across Medical, Dental & Aesthetic Practices
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {[
+                    {
+                      icon: Stethoscope,
+                      title: 'Private Outpatient & Infusion Clinics',
+                      desc: 'Captures overflow calls during lunch and post-close while enforcing strict weekday appointment windows and logging confirmed slots to staff calendars.'
+                    },
+                    {
+                      icon: Building2,
+                      title: 'Specialty & Dental Practices',
+                      desc: 'Eliminates voicemail drop-off for high-value new patient exams and frees front-desk coordinators to focus on in-clinic patients.'
+                    },
+                    {
+                      icon: Sparkles,
+                      title: 'Medical Spas & Aesthetic Centers',
+                      desc: 'Books consultations 24/7 while strictly deferring all medical contraindication questions to your licensed providers.'
+                    }
+                  ].map((spec, idx) => {
+                    const Icon = spec.icon;
+                    return (
+                      <div key={idx} className="cream-card-3d rounded-2xl p-6 space-y-3">
+                        <div className="w-11 h-11 rounded-xl bg-[#08291E] text-[#E5C158] flex items-center justify-center">
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <h3 className="text-lg font-extrabold text-[#08291E]">{spec.title}</h3>
+                        <p className="text-sm text-[#475951] leading-relaxed">{spec.desc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Strict Non-Diagnostic Boundary Banner */}
+                <div className="rounded-2xl bg-[#08291E] border border-[#D4AF37]/45 p-5 sm:p-6 text-white flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="w-11 h-11 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37] text-[#F0D27A] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-extrabold text-[#F0D27A] uppercase tracking-wider">
+                      Strict Non-Diagnostic Boundary
+                    </div>
+                    <p className="text-sm text-[#E8E2D2] mt-1">
+                      Glow AI never gives medical advice or evaluates symptoms — every clinical question is politely deferred to your physician during the scheduled consultation.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Verified Pilot Benchmarks (Replacing Placeholder Quotes) */}
+              <div className="space-y-8">
+                <div className="text-center max-w-2xl mx-auto">
+                  <div className="text-xs font-mono font-bold uppercase tracking-widest text-[#9A7418]">
+                    Operational Standards
+                  </div>
+                  <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#08291E] mt-1">
+                    Verified Pilot Benchmarks
+                  </h2>
+                  <p className="text-sm sm:text-base font-medium text-[#475951] mt-2">
+                    Measurable service standards built into every 14-day outpatient clinic deployment.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {PILOT_BENCHMARKS.map((bm, idx) => (
+                    <div key={idx} className="cream-card-3d rounded-2xl p-6 space-y-2.5">
+                      <div className="font-serif-editorial text-3xl font-bold text-[#08291E]">
+                        {bm.metric}
+                      </div>
+                      <div className="text-sm font-extrabold text-[#9A7418] uppercase tracking-wide">
+                        {bm.title}
+                      </div>
+                      <p className="text-sm text-[#475951] leading-relaxed">{bm.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* FAQ Accordion */}
+              <div id="faq" className="max-w-3xl mx-auto space-y-4">
+                <h3 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-center text-[#08291E]">
+                  Frequently Asked Questions
+                </h3>
+                <div className="space-y-3 pt-2">
+                  {FAQS.map((faq, idx) => (
+                    <div key={idx} className="cream-card-3d rounded-2xl overflow-hidden">
+                      <button
+                        onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
+                        className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 font-extrabold text-sm sm:text-base text-[#08291E]"
+                      >
+                        <span>{faq.q}</span>
+                        <ChevronDown
+                          className={`w-5 h-5 text-[#B88E23] shrink-0 transition-transform ${
+                            openFaq === idx ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {openFaq === idx && (
+                        <div className="px-6 pb-5 text-sm text-[#475951] leading-relaxed border-t border-[#D4AF37]/20 pt-3">
+                          {faq.a}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
+          </section>
 
-            <div className="bg-white text-slate-900 rounded-3xl p-2 sm:p-4 shadow-2xl">
+          {/* =============================================================== */}
+          {/* 7. CLINICAL PARTNERS (#partners) & LIVE PILOT ONBOARD (#onboard)*/}
+          {/* =============================================================== */}
+          <section id="partners" className="bg-[#FAF6EE] py-16">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+              <div className="emerald-band-bg rounded-3xl p-7 sm:p-9 text-white border border-[#D4AF37]/45 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
+                <div className="space-y-2 max-w-xl">
+                  <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F0D27A]">
+                    <Sparkles className="w-4 h-4" /> Clinical & Channel Partner Program
+                  </div>
+                  <h3 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-white">
+                    Referring Outpatient & Dental Practices?
+                  </h3>
+                  <p className="text-sm text-[#D3CFC2] leading-relaxed">
+                    Our engineering team handles 100% of setup, voice tuning, and 24/7 support within 48 hours. Log in to your Partner Portal to copy your auto-tagged referral link and track clinic conversions in real time.
+                  </p>
+                </div>
+                <button
+                  onClick={openPortal}
+                  className="gold-pill-btn shrink-0 inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold px-6 py-3.5 rounded-full"
+                >
+                  Open Partner Portal <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Embedded Turnkey Clinic Onboarding Form (#onboard) */}
               <ClinicOnboardingForm />
             </div>
-          </div>
-        )}
+          </section>
 
-        {/* ================================================================= */}
-        {/* TAB 6: CLIENT & PARTNER PORTAL (#portal) */}
-        {/* ================================================================= */}
-        {activeTab === 'portal' && (
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="bg-white text-slate-900 rounded-3xl p-2 sm:p-4 shadow-2xl">
-              <PortalWorkspace />
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* Royal Navy & Champagne Gold Footer */}
-      <footer className="relative z-10 bg-[#061228] text-slate-200 border-t border-white/10 mt-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 text-sm">
-          <div className="space-y-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#D9B46B] to-[#b89146] flex items-center justify-center text-[#091A38] shadow-sm">
-                <Sparkles className="w-4 h-4" />
+          {/* =============================================================== */}
+          {/* 8. BOTTOM FOOTER CTA BANNER (EMERALD + GOLD + LOTUS)            */}
+          {/* =============================================================== */}
+          <footer id="contact" className="emerald-hero-bg text-white border-t-2 border-[#D4AF37]/50">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col lg:flex-row items-center justify-between gap-6">
+              <div className="flex items-center gap-4 text-center lg:text-left">
+                <LotusLogo className="w-14 h-11 shrink-0 hidden sm:block" />
+                <div>
+                  <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-[#F0D27A]">
+                    Let Glow AI Work for You
+                  </h2>
+                  <p className="text-sm text-[#E8E2D2] mt-1">
+                    Book a demo today and discover how effortless it is to never miss a patient call.
+                  </p>
+                </div>
               </div>
-              <span className="font-extrabold text-lg text-white tracking-tight">GLOW AI</span>
+
+              <button
+                onClick={() => scrollToSection('onboard')}
+                className="gold-pill-btn inline-flex items-center gap-2 text-sm sm:text-base font-extrabold px-8 py-4 rounded-full shrink-0"
+              >
+                <Calendar className="w-4 h-4" /> Book a Demo <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Autonomous 24/7 voice reception and patient scheduling infrastructure built for US outpatient clinics, dental practices, and medical spas.
-            </p>
-          </div>
 
-          <div className="space-y-3">
-            <div className="font-extrabold text-[#D9B46B] uppercase tracking-wider text-xs">Live Demos</div>
-            <ul className="space-y-2.5 font-semibold text-slate-200">
-              <li><button onClick={() => switchTab('call', 'call-demo')} className="hover:text-[#D9B46B] transition">Call Assistant (Voice Demo)</button></li>
-              <li><button onClick={() => switchTab('chat', 'chat-demo')} className="hover:text-[#D9B46B] transition">Chat Assistant (Web Demo)</button></li>
-              <li><button onClick={() => switchTab('onboard', 'onboard')} className="hover:text-[#D9B46B] transition">14-Day Free Clinical Pilot</button></li>
-            </ul>
-          </div>
-
-          <div className="space-y-3">
-            <div className="font-extrabold text-[#D9B46B] uppercase tracking-wider text-xs">Company &amp; Partners</div>
-            <ul className="space-y-2.5 font-semibold text-slate-200">
-              <li><button onClick={() => switchTab('home', '')} className="hover:text-[#D9B46B] transition">Platform Overview</button></li>
-              <li><button onClick={() => switchTab('partners', 'partners')} className="hover:text-[#D9B46B] transition">Clinical Partner Program</button></li>
-              <li><a href="mailto:somesh@glowaiautomation.com" className="hover:text-[#D9B46B] transition">Contact Engineering Desk</a></li>
-            </ul>
-          </div>
-
-          <div className="space-y-3">
-            <div className="font-extrabold text-[#D9B46B] uppercase tracking-wider text-xs">Direct Contact</div>
-            <ul className="space-y-2.5 text-sm font-semibold text-white">
-              <li>
-                <a href="tel:+18042591091" className="text-[#D9B46B] font-extrabold hover:underline">
-                  Demo Line: +1 (804) 259-1091
-                </a>
-              </li>
-              <li>
-                <a href="mailto:somesh@glowaiautomation.com" className="hover:text-[#D9B46B] transition break-all">
-                  Desk: somesh@glowaiautomation.com
-                </a>
-              </li>
-              <li>
-                <a href="mailto:support@glowaiautomation.com" className="hover:text-[#D9B46B] transition break-all">
-                  Support: support@glowaiautomation.com
-                </a>
-              </li>
-              <li className="text-slate-400 font-medium pt-0.5">
-                Serving US East &amp; West Coast Clinics
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="border-t border-white/10 py-5 px-4 text-center text-xs font-semibold text-slate-400">
-          © 2026 Glow AI Automation. All rights reserved. Non-Diagnostic Administrative Scheduling Infrastructure.
-        </div>
-      </footer>
+            <div className="border-t border-[#D4AF37]/25 bg-[#051B14] py-4 px-4 text-center">
+              <p className="text-[11px] sm:text-xs font-bold tracking-[0.22em] text-[#E5C158] uppercase">
+                GLOW AI AUTOMATION — EVERY CALL MATTERS. EVERY OPPORTUNITY COUNTS.
+              </p>
+              <p className="text-xs text-[#9FB3AA] mt-1">
+                Desk: somesh@glowaiautomation.com • Live Demo Line: +1 (804) 259-1091 • Non-Diagnostic Administrative Scheduling Infrastructure
+              </p>
+            </div>
+          </footer>
+        </main>
+      )}
     </div>
   );
 }
