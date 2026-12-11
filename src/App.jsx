@@ -145,6 +145,7 @@ export default function App() {
   const [demoTab, setDemoTab] = useState('voice');
   const [activeScenario, setActiveScenario] = useState(VOICE_SCENARIOS[0]);
   const [openFaq, setOpenFaq] = useState(0);
+  const [onboardModalOpen, setOnboardModalOpen] = useState(false);
 
   // Interactive Chat Assistant state
   const [chatInput, setChatInput] = useState('');
@@ -162,9 +163,13 @@ export default function App() {
       const hash = window.location.hash || '';
       if (hash.startsWith('#portal')) {
         setViewMode('portal');
+        setOnboardModalOpen(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         setViewMode('landing');
+        if (hash.startsWith('#onboard') || hash.startsWith('#pilot')) {
+          setOnboardModalOpen(true);
+        }
         if (hash.startsWith('#call')) {
           setDemoTab('voice');
         } else if (hash.startsWith('#chat')) {
@@ -193,8 +198,37 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
+    const openOnboardModal = () => {
+    setMobileMenuOpen(false);
+    setOnboardModalOpen(true);
+  };
+
+  const closeOnboardModal = () => {
+    setOnboardModalOpen(false);
+    if (window.location.hash.startsWith('#onboard')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
+  useEffect(() => {
+    if (!onboardModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeOnboardModal();
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onboardModalOpen]);
+
   const scrollToSection = (id, tabOverride = null) => {
     setMobileMenuOpen(false);
+    if (id === 'onboard') {
+      openOnboardModal();
+      return;
+    }
     if (tabOverride) setDemoTab(tabOverride);
     if (viewMode !== 'landing') {
       window.location.hash = `#${id}`;
@@ -1114,8 +1148,7 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Embedded Turnkey Clinic Onboarding Form (#onboard) */}
-              <ClinicOnboardingForm />
+              
             </div>
           </section>
 
@@ -1154,6 +1187,39 @@ export default function App() {
             </div>
           </footer>
         </main>
+            )}
+
+      {/* ================================================================= */}
+      {/* 14-DAY FREE TRIAL ONBOARDING MODAL                                */}
+      {/* ================================================================= */}
+      {onboardModalOpen && (
+        <div
+          onClick={closeOnboardModal}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Activate Your 14-Day Free Clinical Pilot"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl bg-slate-900 border border-[#D4AF37]/50 shadow-2xl"
+          >
+            <div className="sticky top-0 z-20 flex items-center justify-between px-5 py-3.5 bg-[#08291E] border-b border-[#D4AF37]/30">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#F0D27A]">
+                14-Day Risk-Free Clinical Pilot ? Zero Auto-Billing
+              </span>
+              <button
+                onClick={closeOnboardModal}
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-white bg-white/10 hover:bg-white/20 border border-[#D4AF37]/40 px-3.5 py-1.5 rounded-full transition cursor-pointer"
+              >
+                Close <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-2 sm:p-4">
+              <ClinicOnboardingForm />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
