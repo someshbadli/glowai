@@ -47,3 +47,9 @@
   background-image: radial-gradient(rgba(13, 148, 136, 0.18) 1.35px, transparent 1.35px);
   background-size: 26px 26px;
 }
+.emerald-hero-bg {
+  background:
+    linear-gradient(90deg, rgba(6, 33, 24, 0.94) 0%, rgba(8, 41, 30, 0.82) 48%, rgba(8, 41, 30, 0.12) 100%),
+    url('/hero-concierge.png') right center / cover no-repeat,
+    #08291E;
+}

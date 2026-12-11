@@ -429,7 +429,7 @@ export default function App() {
 
                 {/* Right Savannah Clinic Concierge Live Card */}
                 <div className="lg:col-span-5">
-                  <div className="rounded-3xl bg-gradient-to-br from-[#104634] via-[#0B3325] to-[#061E16] border border-[#D4AF37]/45 p-6 sm:p-7 shadow-2xl space-y-4">
+                  <div className="rounded-3xl bg-gradient-to-br bg-[#061E16]/75 backdrop-blur-md border border-[#D4AF37]/45 p-6 sm:p-7 shadow-2xl space-y-4">
                     <div className="flex items-center justify-between border-b border-[#D4AF37]/20 pb-3.5">
                       <div>
                         <div className="text-sm font-extrabold text-white">Savannah Clinic Concierge</div>
